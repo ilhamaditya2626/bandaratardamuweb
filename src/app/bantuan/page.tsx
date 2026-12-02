@@ -80,6 +80,7 @@ function BantuanContent() {
   const [isFeedbackSent, setIsFeedbackSent] = useState(false);
   const [feedbackError, setFeedbackError] = useState("");
   const [feedbackWebsite, setFeedbackWebsite] = useState("");
+  const [feedbackNameWarning, setFeedbackNameWarning] = useState(false);
   const reviewsRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -389,10 +390,23 @@ function BantuanContent() {
                       required
                       maxLength={120}
                       value={feedbackName}
-                      onChange={(event) => setFeedbackName(event.target.value.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ\s.,'-]/g, ""))}
+                      onChange={(event) => {
+                        const raw = event.target.value;
+                        const filtered = raw.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ\s.,'-]/g, "");
+                        setFeedbackName(filtered);
+                        // Peringatan muncul saat ada karakter yang ditolak dan hilang
+                        // setelah pengguna mengetik karakter yang benar.
+                        if (filtered !== raw) setFeedbackNameWarning(true);
+                        else if ((event.nativeEvent as InputEvent).data) setFeedbackNameWarning(false);
+                      }}
                       placeholder="Masukkan nama Anda"
                       className="w-full rounded-2xl border border-white/10 bg-white/[0.06] px-5 py-4 text-white outline-none transition placeholder:text-gray-500 focus:border-[#facc15] focus:bg-white/[0.08]"
                     />
+                    {feedbackNameWarning && (
+                      <span role="alert" className="mt-2 block text-xs font-medium text-red-400">
+                        Nama hanya boleh diisi huruf.
+                      </span>
+                    )}
                   </div>
 
                   <div>

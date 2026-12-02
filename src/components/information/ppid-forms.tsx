@@ -30,6 +30,14 @@ function filterInput(value: string, digits?: "phone" | "number" | "alnum" | "nam
   return value;
 }
 
+// Pesan peringatan yang muncul di bawah kolom saat pengguna mengetik karakter yang tidak diizinkan.
+const FILTER_WARNING: Record<"phone" | "number" | "alnum" | "name", string> = {
+  phone: "Nomor telepon hanya boleh diisi angka.",
+  number: "Nomor identitas hanya boleh diisi angka.",
+  alnum: "Nomor paspor hanya boleh diisi huruf dan angka.",
+  name: "Nama hanya boleh diisi huruf.",
+};
+
 function Field({
   name,
   label,
@@ -49,6 +57,7 @@ function Field({
   maxLength?: number;
   placeholder?: string;
 }) {
+  const [warning, setWarning] = useState(false);
   const cls =
     "mt-2 w-full rounded-xl border border-white/10 bg-white/[.04] px-4 py-3 text-sm text-white outline-none placeholder:text-gray-600 focus:border-[#facc15] transition";
   return (
@@ -66,8 +75,25 @@ function Field({
           maxLength={maxLength ?? (digits === "phone" ? 15 : undefined)}
           placeholder={placeholder ?? (digits === "phone" ? "Contoh: 081234567890" : undefined)}
           inputMode={digits === "phone" || digits === "number" ? "numeric" : undefined}
-          onInput={digits ? (e) => { e.currentTarget.value = filterInput(e.currentTarget.value, digits); } : undefined}
+          onInput={
+            digits
+              ? (e) => {
+                  const raw = e.currentTarget.value;
+                  const filtered = filterInput(raw, digits);
+                  e.currentTarget.value = filtered;
+                  // Peringatan muncul saat ada karakter yang ditolak dan hilang
+                  // setelah pengguna mengetik karakter yang benar.
+                  if (filtered !== raw) setWarning(true);
+                  else if ((e.nativeEvent as InputEvent).data) setWarning(false);
+                }
+              : undefined
+          }
         />
+      )}
+      {digits && warning && (
+        <span role="alert" className="mt-1 block text-xs font-medium text-red-400">
+          {FILTER_WARNING[digits]}
+        </span>
       )}
     </label>
   );
