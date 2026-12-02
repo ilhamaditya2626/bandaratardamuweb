@@ -1,14 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createFeedback } from "@/services/feedback.service";
-import { InputValidationError, cleanField } from "@/lib/sanitize";
+import { InputValidationError, cleanField, cleanName } from "@/lib/sanitize";
+import { RateLimitError, checkFeedbackLimit, clientIp, recordFeedback } from "@/lib/rate-limit";
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
 
+    // Honeypot: jika kolom tersembunyi terisi, kiriman berasal dari bot dan tidak disimpan.
+    if (typeof body.website === "string" && body.website.trim()) {
+      return NextResponse.json({ success: true }, { status: 201 });
+    }
+
     // Isian dibersihkan di backend: karakter khusus (< > ; " ' & `) dinetralkan
     // dan alamat web dijinakkan, sehingga skrip yang dikirim hanya tersimpan sebagai teks biasa.
-    const name = cleanField(body.name, "Nama", { required: true, maxLength: 120 });
+    const name = cleanName(body.name, "Nama", 120);
     const message = cleanField(body.message, "Kritik dan saran", { required: true });
 
     if (!name || !message) {
@@ -25,12 +31,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Batas 3 kritik dan saran per jam dari alamat IP yang sama.
+    const ip = clientIp(request);
+    checkFeedbackLimit(ip);
+
     const feedback = await createFeedback({ name, message });
+    recordFeedback(ip);
 
     return NextResponse.json({ success: true, data: feedback }, { status: 201 });
   } catch (error) {
     if (error instanceof InputValidationError) {
       return NextResponse.json({ success: false, error: error.message }, { status: 400 });
+    }
+    if (error instanceof RateLimitError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: 429 });
     }
     console.error("POST /api/feedback error:", error);
     return NextResponse.json(

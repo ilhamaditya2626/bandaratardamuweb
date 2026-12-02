@@ -86,6 +86,47 @@ export function cleanDate(raw: unknown, label = "Tanggal"): string {
   return value;
 }
 
+// Nama: hanya huruf (termasuk huruf beraksen), spasi, titik, koma, tanda petik, dan strip,
+// agar nama bergelar atau bersingkatan (misalnya "Mei Yanda M., S.Kom.") tetap dapat ditulis.
+const NAME_PATTERN = /^[A-Za-zÀ-ÖØ-öø-ÿ\s.,'-]+$/;
+export function cleanName(raw: unknown, label = "Nama", maxLength = 150): string {
+  const value = (typeof raw === "string" ? raw : "").trim();
+  if (!value) throw new InputValidationError(`${label} wajib diisi.`);
+  if (!NAME_PATTERN.test(value) || !/[A-Za-zÀ-ÖØ-öø-ÿ]/.test(value)) {
+    throw new InputValidationError(`${label} hanya boleh berisi huruf.`);
+  }
+  return cleanField(value, label, { required: true, maxLength })!;
+}
+
+// Nomor telepon: hanya angka (boleh diawali +62), diawali 08 / 62 / +62, total 10–13 digit untuk format 08.
+export function cleanPhone(raw: unknown, label = "Nomor telepon"): string {
+  const value = (typeof raw === "string" ? raw : "").replace(/[\s-]/g, "");
+  if (!value) throw new InputValidationError(`${label} wajib diisi.`);
+  if (!/^(\+62|62|0)8\d{8,11}$/.test(value)) {
+    throw new InputValidationError(`${label} hanya boleh berisi angka, diawali 08 atau +62, dan terdiri atas 10–13 digit.`);
+  }
+  return value;
+}
+
+// Nomor identitas diperiksa sesuai jenis identitas yang dipilih.
+const IDENTITY_RULES: Record<string, { pattern: RegExp; message: string }> = {
+  KTP: { pattern: /^\d{16}$/, message: "NIK pada KTP harus terdiri atas 16 digit angka." },
+  NPWP: { pattern: /^(\d{15}|\d{16})$/, message: "NPWP harus terdiri atas 15 atau 16 digit angka." },
+  SIM: { pattern: /^\d{12,14}$/, message: "Nomor SIM harus terdiri atas 12–14 digit angka." },
+  Paspor: { pattern: /^[A-Z]{1,2}\d{6,7}$/, message: "Nomor paspor harus diawali huruf lalu angka (contoh: A1234567)." },
+};
+
+export function cleanIdentity(rawType: unknown, rawNumber: unknown): { identity_type: string; identity_number: string } {
+  const identity_type = typeof rawType === "string" ? rawType.trim() : "";
+  const rule = IDENTITY_RULES[identity_type];
+  if (!rule) throw new InputValidationError("Jenis identitas tidak valid.");
+  // Titik, strip, dan spasi pada penulisan nomor (misalnya NPWP 12.345.678.9-012.000) diabaikan.
+  const identity_number = (typeof rawNumber === "string" ? rawNumber : "").replace(/[\s.\-]/g, "").toUpperCase();
+  if (!identity_number) throw new InputValidationError("Nomor identitas wajib diisi.");
+  if (!rule.pattern.test(identity_number)) throw new InputValidationError(rule.message);
+  return { identity_type, identity_number };
+}
+
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function isUuidV4(value: unknown): value is string {

@@ -4,8 +4,8 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 
 const base = [
   { name: "email", label: "Email", type: "email" },
-  { name: "name", label: "Nama Lengkap" },
-  { name: "phone", label: "No. Telepon / WhatsApp" },
+  { name: "name", label: "Nama Lengkap", digits: "name" as const },
+  { name: "phone", label: "No. Telepon / WhatsApp", type: "tel", digits: "phone" as const },
   { name: "address", label: "Alamat Lengkap", area: true },
   { name: "occupation", label: "Pekerjaan" },
 ];
@@ -21,18 +21,33 @@ const reasons = [
   "Yang lain",
 ];
 
+// Menghapus karakter yang tidak diizinkan saat pengguna mengetik.
+function filterInput(value: string, digits?: "phone" | "number" | "alnum" | "name") {
+  if (digits === "name") return value.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ\s.,'-]/g, "");
+  if (digits === "phone") return value.replace(/[^\d+]/g, "").replace(/(?!^)\+/g, "");
+  if (digits === "number") return value.replace(/\D/g, "");
+  if (digits === "alnum") return value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+  return value;
+}
+
 function Field({
   name,
   label,
   type = "text",
   area = false,
   required = true,
+  digits,
+  maxLength,
+  placeholder,
 }: {
   name: string;
   label: string;
   type?: string;
   area?: boolean;
   required?: boolean;
+  digits?: "phone" | "number" | "alnum" | "name";
+  maxLength?: number;
+  placeholder?: string;
 }) {
   const cls =
     "mt-2 w-full rounded-xl border border-white/10 bg-white/[.04] px-4 py-3 text-sm text-white outline-none placeholder:text-gray-600 focus:border-[#facc15] transition";
@@ -43,7 +58,16 @@ function Field({
       {area ? (
         <textarea name={name} required={required} rows={4} className={cls} />
       ) : (
-        <input name={name} type={type} required={required} className={cls} />
+        <input
+          name={name}
+          type={type}
+          required={required}
+          className={cls}
+          maxLength={maxLength ?? (digits === "phone" ? 15 : undefined)}
+          placeholder={placeholder ?? (digits === "phone" ? "Contoh: 081234567890" : undefined)}
+          inputMode={digits === "phone" || digits === "number" ? "numeric" : undefined}
+          onInput={digits ? (e) => { e.currentTarget.value = filterInput(e.currentTarget.value, digits); } : undefined}
+        />
       )}
     </label>
   );
@@ -61,6 +85,7 @@ export function PpidForms({ defaultKind, onClose }: PpidFormsProps = {}) {
     defaultKind || "information"
   );
   const [message, setMessage] = useState("");
+  const [identityType, setIdentityType] = useState("KTP");
   const [sending, setSending] = useState(false);
   const formRef = useRef<HTMLDivElement>(null);
 
@@ -103,7 +128,10 @@ export function PpidForms({ defaultKind, onClose }: PpidFormsProps = {}) {
       }
 
       setMessage(json?.message || "Permohonan berhasil dikirim ke PPID.");
-      if (res.ok) form.reset();
+      if (res.ok) {
+        form.reset();
+        setIdentityType("KTP");
+      }
     } catch (err) {
       console.error("Form submit error:", err);
       setSending(false);
@@ -188,6 +216,13 @@ export function PpidForms({ defaultKind, onClose }: PpidFormsProps = {}) {
         className="rounded-[30px] border border-white/10 bg-[#1f2937]/80 p-6 shadow-2xl md:p-10"
       >
         <input type="hidden" name="request_type" value={kind} />
+        {/* Honeypot anti-spam: tidak terlihat oleh pengguna, hanya diisi oleh bot. */}
+        <div aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, overflow: "hidden" }}>
+          <label>
+            Website
+            <input name="website" type="text" tabIndex={-1} autoComplete="off" />
+          </label>
+        </div>
 
         <div className="grid gap-5 md:grid-cols-2">
           {base.map((x) => (
@@ -198,6 +233,8 @@ export function PpidForms({ defaultKind, onClose }: PpidFormsProps = {}) {
             <select
               name="identity_type"
               required
+              value={identityType}
+              onChange={(e) => setIdentityType(e.target.value)}
               className="mt-2 w-full rounded-xl border border-white/10 bg-[#111928] px-4 py-3 text-sm text-white focus:border-[#facc15] outline-none"
             >
               <option value="KTP">KTP</option>
@@ -207,8 +244,12 @@ export function PpidForms({ defaultKind, onClose }: PpidFormsProps = {}) {
             </select>
           </label>
           <Field
+            key={identityType}
             name="identity_number"
             label="Nomor Identitas (NPWP/KTP/SIM/Paspor)"
+            digits={identityType === "Paspor" ? "alnum" : "number"}
+            maxLength={({ KTP: 16, NPWP: 16, SIM: 14, Paspor: 9 } as Record<string, number>)[identityType]}
+            placeholder={({ KTP: "16 digit NIK", NPWP: "15 atau 16 digit angka", SIM: "12–14 digit angka", Paspor: "Contoh: A1234567" } as Record<string, string>)[identityType]}
           />
           <label className="block text-sm font-semibold text-gray-200">
             Unggah Foto Identitas <span className="text-red-400">*</span>

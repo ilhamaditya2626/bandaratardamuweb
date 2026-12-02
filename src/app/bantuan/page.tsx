@@ -79,6 +79,7 @@ function BantuanContent() {
   const [isFeedbackSubmitting, setIsFeedbackSubmitting] = useState(false);
   const [isFeedbackSent, setIsFeedbackSent] = useState(false);
   const [feedbackError, setFeedbackError] = useState("");
+  const [feedbackWebsite, setFeedbackWebsite] = useState("");
   const reviewsRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -152,6 +153,7 @@ function BantuanContent() {
         body: JSON.stringify({
           name: feedbackName,
           message: feedbackMessage,
+          website: feedbackWebsite,
         }),
       });
 
@@ -365,6 +367,18 @@ function BantuanContent() {
                 </div>
               ) : (
                 <form onSubmit={handleFeedbackSubmit} className="space-y-5">
+                  {/* Honeypot anti-spam: tidak terlihat oleh pengguna, hanya diisi oleh bot. */}
+                  <div aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, overflow: "hidden" }}>
+                    <label htmlFor="feedback-website">Website</label>
+                    <input
+                      id="feedback-website"
+                      type="text"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      value={feedbackWebsite}
+                      onChange={(event) => setFeedbackWebsite(event.target.value)}
+                    />
+                  </div>
                   <div>
                     <label htmlFor="feedback-name" className="mb-2 block text-sm font-semibold text-white">
                       Nama
@@ -375,7 +389,7 @@ function BantuanContent() {
                       required
                       maxLength={120}
                       value={feedbackName}
-                      onChange={(event) => setFeedbackName(event.target.value)}
+                      onChange={(event) => setFeedbackName(event.target.value.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ\s.,'-]/g, ""))}
                       placeholder="Masukkan nama Anda"
                       className="w-full rounded-2xl border border-white/10 bg-white/[0.06] px-5 py-4 text-white outline-none transition placeholder:text-gray-500 focus:border-[#facc15] focus:bg-white/[0.08]"
                     />
