@@ -20,6 +20,6 @@ export async function GET(request: NextRequest, context: { params: Promise<{ nam
   const { name } = await context.params;
   const source = sources[name];
   if (!source) return NextResponse.json({ success: false, error: "Sumber tidak dikenal" }, { status: 404 });
-  const rows = await db.select().from(source.table).orderBy(asc(source.table.id));
+  const rows = await db.select().from(source.table).orderBy(asc(source.table[source.label]));
   return NextResponse.json({ success: true, data: rows.map((r: any) => ({ value: r.id, label: String(r[source.label]), kode: r.kode_bandara ?? r.kode ?? null })) });
 }

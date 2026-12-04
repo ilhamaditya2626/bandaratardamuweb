@@ -80,7 +80,7 @@ export async function syncDailyPassengers(
 }
 
 export async function updatePassengerLog(
-  id: number,
+  id: string,
   date: string,
   airline: string,
   flight_type: FlightType,
@@ -101,7 +101,7 @@ export async function updatePassengerLog(
   return result;
 }
 
-export async function deletePassengerLog(id: number) {
+export async function deletePassengerLog(id: string) {
   const [result] = await db
     .select()
     .from(passengerStats)

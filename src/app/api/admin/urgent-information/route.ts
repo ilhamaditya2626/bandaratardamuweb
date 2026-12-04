@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { getPegawaiId } from "@/lib/admin-crud";
 import { createUrgentInformation, deleteUrgentInformation, updateUrgentInformation } from "@/services/urgent-information.service";
+import { parseId } from "@/lib/id";
 
 async function isAdmin(request: NextRequest) { return auth.api.getSession({ headers: request.headers }); }
 function parseDate(value: FormDataEntryValue | null) { return value ? new Date(String(value)) : undefined; }
@@ -20,7 +21,7 @@ export async function POST(request: NextRequest) {
 export async function PUT(request: NextRequest) {
   if (!await isAdmin(request)) return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
   try {
-    const form = await request.formData(); const id = Number(form.get("id"));
+    const form = await request.formData(); const id = parseId(form.get("id"));
     if (!id) return NextResponse.json({ success: false, error: "ID tidak valid" }, { status: 400 });
     const data = await updateUrgentInformation(id, { title: String(form.get("title") || "").trim(), description: String(form.get("description") || "").trim(), attachment_url: String(form.get("attachment_url") || ""), published_at: parseDate(form.get("published_at")) });
     if (!data) return NextResponse.json({ success: false, error: "Informasi tidak ditemukan" }, { status: 404 });
@@ -30,6 +31,6 @@ export async function PUT(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   if (!await isAdmin(request)) return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
-  try { const { id } = await request.json(); const data = await deleteUrgentInformation(Number(id)); return data ? NextResponse.json({ success: true, data }) : NextResponse.json({ success: false, error: "Informasi tidak ditemukan" }, { status: 404 }); }
+  try { const { id } = await request.json(); const data = await deleteUrgentInformation(parseId(id) ?? ""); return data ? NextResponse.json({ success: true, data }) : NextResponse.json({ success: false, error: "Informasi tidak ditemukan" }, { status: 404 }); }
   catch { return NextResponse.json({ success: false, error: "Gagal menghapus informasi" }, { status: 500 }); }
 }

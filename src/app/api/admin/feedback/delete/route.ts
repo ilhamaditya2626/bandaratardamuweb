@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { deleteFeedback } from "@/services/feedback.service";
+import { parseId } from "@/lib/id";
 
 export const runtime = "nodejs";
 
@@ -25,8 +26,8 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
 
-    const id = Number(body?.id);
-    if (!Number.isFinite(id)) {
+    const id = parseId(body?.id);
+    if (!id) {
       return NextResponse.json(
         { success: false, error: "ID kritik dan saran tidak valid" },
         { status: 400 }

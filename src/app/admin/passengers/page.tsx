@@ -8,7 +8,7 @@ import { useRouteOptions, withCurrentName } from "@/hooks/useRouteOptions";
 type FlightType = "arrival" | "departure";
 
 type PassengerLog = {
-  id: string | number;
+  id: string;
   date: string;
   airline: string | null;
   flight_type: FlightType | null;
@@ -103,7 +103,7 @@ export default function PassengersPage() {
   const [baggageKg, setBaggageKg] = useState(0);
   const [cargoKg, setCargoKg] = useState(0);
   const [mailKg, setMailKg] = useState(0);
-  const [editingId, setEditingId] = useState<string | number | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   // Total penumpang = dewasa + anak (bayi tidak dihitung).
   const totalPenumpang = Number(paxAdult) + Number(paxChild);
@@ -138,12 +138,12 @@ export default function PassengersPage() {
   });
 
   const updatePassengerMutation = useMutation({
-    mutationFn: (payload: RincianPayload & { id: string | number }) =>
+    mutationFn: (payload: RincianPayload & { id: string }) =>
       ApiClient.put("/admin/passengers", payload),
   });
 
   const deletePassengerMutation = useMutation({
-    mutationFn: (id: string | number) =>
+    mutationFn: (id: string) =>
       ApiClient.post("/admin/passengers", { action: "delete", id }),
   });
 
@@ -189,7 +189,7 @@ export default function PassengersPage() {
     setShowForm(true);
   };
 
-  const handleDelete = async (id: string | number) => {
+  const handleDelete = async (id: string) => {
     if (!confirm("Hapus data ini?")) return;
 
     try {

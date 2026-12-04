@@ -83,7 +83,7 @@ export default function FeedbackAdminPage() {
   const latestFeedback = feedback[0];
   const total = response?.pagination.total || feedback.length;
 
-  const handleDelete = (id: number) => {
+  const handleDelete = (id: string) => {
     const confirmed = window.confirm("Apakah Anda yakin ingin menghapus kritik dan saran ini?");
     if (!confirmed) {
       return;

@@ -58,7 +58,7 @@ export function useDeletePenginapan(options?: MutationOptions) {
   const invalidate = useInvalidate();
 
   return useMutation({
-    mutationFn: (id: number) => PenginapanClientService.remove(id),
+    mutationFn: (id: string) => PenginapanClientService.remove(id),
     onSuccess: () => {
       invalidate();
       options?.onSuccess?.();

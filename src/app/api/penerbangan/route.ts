@@ -14,6 +14,7 @@
 //                            registrasi pesawat yang berulang antar leg.)
 //   Kunci cocok penumpang : date + flight_type + city.
 
+import { randomUUID } from "crypto";
 import mysql from "mysql2/promise";
 
 // ---------------------------------------------------------------------------
@@ -171,7 +172,7 @@ export async function GET(request: Request) {
 // ---------------------------------------------------------------------------
 // UPSERT flights — cari jadwal cocok lalu timpa, atau insert baru.
 // ---------------------------------------------------------------------------
-async function upsertFlight(conn: any, data: any): Promise<number | null> {
+async function upsertFlight(conn: any, data: any): Promise<string | null> {
   const f = ambilKolom(data, KOLOM_FLIGHTS);
   if (!f.nama.length) return null;
 
@@ -210,18 +211,20 @@ async function upsertFlight(conn: any, data: any): Promise<number | null> {
     }
   }
 
-  const [r]: any = await conn.query(
-    `INSERT INTO \`${TABEL_FLIGHTS}\` (${f.nama.map((n) => `\`${n}\``).join(",")})
-     VALUES (${f.nama.map(() => "?").join(",")})`,
-    f.nilai
+  // ID baris baru dibuat sebagai UUID v4 (varchar 36), sama seperti tabel lain.
+  const idBaru = randomUUID();
+  await conn.query(
+    `INSERT INTO \`${TABEL_FLIGHTS}\` (\`id\`, ${f.nama.map((n) => `\`${n}\``).join(",")})
+     VALUES (?, ${f.nama.map(() => "?").join(",")})`,
+    [idBaru, ...f.nilai]
   );
-  return r.insertId ?? null;
+  return idBaru;
 }
 
 // ---------------------------------------------------------------------------
 // UPSERT passenger_stats — cocok date + flight_type + city, atau insert baru.
 // ---------------------------------------------------------------------------
-async function upsertPenumpang(conn: any, data: any): Promise<number | null> {
+async function upsertPenumpang(conn: any, data: any): Promise<string | null> {
   const s = ambilKolom(data, KOLOM_PENUMPANG);
   if (!s.nama.length) return null;
 
@@ -248,12 +251,14 @@ async function upsertPenumpang(conn: any, data: any): Promise<number | null> {
     }
   }
 
-  const [r]: any = await conn.query(
-    `INSERT INTO \`${TABEL_PENUMPANG}\` (${s.nama.map((n) => `\`${n}\``).join(",")})
-     VALUES (${s.nama.map(() => "?").join(",")})`,
-    s.nilai
+  // ID baris baru dibuat sebagai UUID v4 (varchar 36), sama seperti tabel lain.
+  const idBaru = randomUUID();
+  await conn.query(
+    `INSERT INTO \`${TABEL_PENUMPANG}\` (\`id\`, ${s.nama.map((n) => `\`${n}\``).join(",")})
+     VALUES (?, ${s.nama.map(() => "?").join(",")})`,
+    [idBaru, ...s.nilai]
   );
-  return r.insertId ?? null;
+  return idBaru;
 }
 
 // ---------------------------------------------------------------------------

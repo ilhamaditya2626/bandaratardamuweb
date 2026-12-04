@@ -60,7 +60,7 @@ export async function getAllFeedback(page: number = 1, limit: number = 50) {
 }
 
 // Menandai kritik dan saran sudah ditangani, beserta pegawai yang menanganinya.
-export async function markFeedbackHandled(id: number, pegawaiId: number | null) {
+export async function markFeedbackHandled(id: string, pegawaiId: string | null) {
   await db
     .update(feedbackSubmissions)
     .set({ status: "ditangani", ditangani_oleh: pegawaiId })
@@ -75,7 +75,7 @@ export async function markFeedbackHandled(id: number, pegawaiId: number | null) 
   return result;
 }
 
-export async function deleteFeedback(id: number) {
+export async function deleteFeedback(id: string) {
   await db.delete(feedbackSubmissions).where(eq(feedbackSubmissions.id, id));
 
   return { id };

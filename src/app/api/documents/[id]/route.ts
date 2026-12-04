@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDocument } from "@/services/information.service";
+import { parseId } from "@/lib/id";
 
 export async function GET(_r: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const id = Number((await params).id);
-  if (!Number.isInteger(id)) {
+  const id = parseId((await params).id);
+  if (!id) {
     return NextResponse.json({ error: "Tidak ditemukan" }, { status: 404 });
   }
   const d = await getDocument(id);

@@ -147,7 +147,7 @@ export default function CrudPage({ title, description, endpoint, fields, columns
     }
   };
 
-  const remove = async (id: number) => {
+  const remove = async (id: string) => {
     if (!confirm("Hapus data ini?")) return;
     const response = await fetch(endpoint, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
     if (!response.ok) {

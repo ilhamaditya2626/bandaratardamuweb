@@ -12,15 +12,21 @@ import {
 } from "drizzle-orm/mysql-core";
 import { randomUUID } from "crypto";
 
+// Seluruh kunci utama (primary key) memakai UUID v4 dengan tipe varchar(36),
+// sehingga ID data tidak berurutan dan tidak dapat ditebak.
+const uuidPk = () => varchar("id", { length: 36 }).primaryKey().$defaultFn(() => randomUUID());
+// Kunci tamu (foreign key) mengikuti tipe kunci utama tabel induknya: varchar(36).
+const uuidFk = (name: string) => varchar(name, { length: 36 });
+
 
 // ─── 1. NEWS (Berita & Pengumuman) ───────────────────────────
 export const news = mysqlTable("news", {
-  id: int("id").autoincrement().primaryKey(),
+  id: uuidPk(),
   title: varchar("title", { length: 255 }).notNull(),
   content: text("content").notNull(),
   image_url: text("image_url"),
   author: varchar("author", { length: 100 }).default("Redaksi Bandara"),
-  pegawai_id: int("pegawai_id").references(() => pegawai.id),
+  pegawai_id: uuidFk("pegawai_id").references(() => pegawai.id),
   slug: varchar("slug", { length: 255 }).unique(),
   created_at: timestamp("created_at").defaultNow().notNull(),
   updated_at: timestamp("updated_at").defaultNow().notNull(),
@@ -28,11 +34,11 @@ export const news = mysqlTable("news", {
 
 // ─── 1b. URGENT PUBLIC INFORMATION (Informasi Serta Merta) ──
 export const urgentInformation = mysqlTable("urgent_information", {
-  id: int("id").autoincrement().primaryKey(),
+  id: uuidPk(),
   title: varchar("title", { length: 255 }).notNull(),
   description: text("description").notNull(),
   attachment_url: text("attachment_url"),
-  pegawai_id: int("pegawai_id").references(() => pegawai.id),
+  pegawai_id: uuidFk("pegawai_id").references(() => pegawai.id),
   published_at: timestamp("published_at").defaultNow().notNull(),
   created_at: timestamp("created_at").defaultNow().notNull(),
   updated_at: timestamp("updated_at").defaultNow().notNull(),
@@ -40,10 +46,10 @@ export const urgentInformation = mysqlTable("urgent_information", {
 
 // ─── 2. FLIGHTS (Jadwal Penerbangan) ─────────────────────────
 export const flights = mysqlTable("flights", {
-  id: int("id").autoincrement().primaryKey(),
+  id: uuidPk(),
   flight_no: varchar("flight_no", { length: 20 }).notNull(),
   airline: varchar("airline", { length: 100 }).notNull(),
-  maskapai_id: int("maskapai_id").references(() => maskapai.id),
+  maskapai_id: uuidFk("maskapai_id").references(() => maskapai.id),
 
   origin: varchar("origin", { length: 100 }),
   destination: varchar("destination", { length: 100 }),
@@ -67,12 +73,12 @@ export const flights = mysqlTable("flights", {
 export const ticketPrices = mysqlTable(
   "ticket_prices",
   {
-    id: int("id").autoincrement().primaryKey(),
+    id: uuidPk(),
     route_key: varchar("route_key", { length: 160 }).notNull(),
     origin: varchar("origin", { length: 100 }).notNull(),
     destination: varchar("destination", { length: 100 }).notNull(),
     flight_type: varchar("flight_type", { length: 20 }).default("reguler").notNull(),
-    maskapai_id: int("maskapai_id").references(() => maskapai.id),
+    maskapai_id: uuidFk("maskapai_id").references(() => maskapai.id),
     operating_days: json("operating_days").$type<string[]>().notNull(),
     price: int("price").notNull(),
     is_active: boolean("is_active").default(true).notNull(),
@@ -88,7 +94,7 @@ export const ticketPrices = mysqlTable(
 );
 
 export const passengerStats = mysqlTable("passenger_stats", {
-  id: int("id").autoincrement().primaryKey(),
+  id: uuidPk(),
   date: date("date", { mode: "string" }).notNull(),
 
   // Kolom lama, jangan hapus dulu agar kode lama tidak langsung rusak
@@ -98,7 +104,7 @@ export const passengerStats = mysqlTable("passenger_stats", {
 
   // Kolom baru
   airline: varchar("airline", { length: 100 }),
-  maskapai_id: int("maskapai_id").references(() => maskapai.id),
+  maskapai_id: uuidFk("maskapai_id").references(() => maskapai.id),
   flight_type: varchar("flight_type", { length: 20 }),
   city: varchar("city", { length: 100 }),
   passenger_count: int("passenger_count").default(0),
@@ -120,17 +126,17 @@ export const passengerStats = mysqlTable("passenger_stats", {
 });
 
 export const feedbackSubmissions = mysqlTable("feedback_submissions", {
-  id: int("id").autoincrement().primaryKey(),
+  id: uuidPk(),
   name: varchar("name", { length: 120 }).notNull(),
   message: text("message").notNull(),
   status: varchar("status", { length: 30 }).default("new").notNull(),
-  ditangani_oleh: int("ditangani_oleh").references(() => pegawai.id),
+  ditangani_oleh: uuidFk("ditangani_oleh").references(() => pegawai.id),
   created_at: timestamp("created_at").defaultNow().notNull(),
 });
 
 // ─── PENGINAPAN (Akomodasi Penginapan) ───────────────────────
 export const penginapan = mysqlTable("penginapan", {
-  id: int("id").autoincrement().primaryKey(),
+  id: uuidPk(),
   category: varchar("category", { length: 50 }).notNull(), // badge, teks bebas
   name: varchar("name", { length: 150 }).notNull(),
   description: text("description"),
@@ -139,7 +145,7 @@ export const penginapan = mysqlTable("penginapan", {
   price: int("price").notNull(), // rupiah, integer
   phone: varchar("phone", { length: 30 }), // nomor WA mentah
   is_active: boolean("is_active").default(true).notNull(),
-  dikelola_oleh: int("dikelola_oleh").references(() => pegawai.id),
+  dikelola_oleh: uuidFk("dikelola_oleh").references(() => pegawai.id),
   created_at: timestamp("created_at").defaultNow().notNull(),
   updated_at: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -147,32 +153,32 @@ export const penginapan = mysqlTable("penginapan", {
 // ─── BETTER AUTH TABLES ──────────────────────────────────────
 
 export const user = mysqlTable("user", {
-  id: varchar("id", { length: 255 }).primaryKey(),
+  id: varchar("id", { length: 36 }).primaryKey(),
   name: text("name").notNull(),
   email: varchar("email", { length: 255 }).notNull().unique(),
   emailVerified: boolean("email_verified").notNull(),
   image: text("image"),
-  pegawai_id: int("pegawai_id").references(() => pegawai.id),
+  pegawai_id: uuidFk("pegawai_id").references(() => pegawai.id),
   createdAt: timestamp("created_at").notNull(),
   updatedAt: timestamp("updated_at").notNull(),
 });
 
 export const session = mysqlTable("session", {
-  id: varchar("id", { length: 255 }).primaryKey(),
+  id: varchar("id", { length: 36 }).primaryKey(),
   expiresAt: timestamp("expires_at").notNull(),
   token: varchar("token", { length: 255 }).notNull().unique(),
   createdAt: timestamp("created_at").notNull(),
   updatedAt: timestamp("updated_at").notNull(),
   ipAddress: text("ip_address"),
   userAgent: text("user_agent"),
-  userId: varchar("user_id", { length: 255 }).notNull().references(() => user.id),
+  userId: varchar("user_id", { length: 36 }).notNull().references(() => user.id),
 });
 
 export const account = mysqlTable("account", {
-  id: varchar("id", { length: 255 }).primaryKey(),
+  id: varchar("id", { length: 36 }).primaryKey(),
   accountId: varchar("account_id", { length: 255 }).notNull(),
   providerId: varchar("provider_id", { length: 255 }).notNull(),
-  userId: varchar("user_id", { length: 255 }).notNull().references(() => user.id),
+  userId: varchar("user_id", { length: 36 }).notNull().references(() => user.id),
   accessToken: text("access_token"),
   refreshToken: text("refresh_token"),
   idToken: text("id_token"),
@@ -185,11 +191,11 @@ export const account = mysqlTable("account", {
 });
 
 export const verification = mysqlTable("verification", {
-  id: varchar("id", { length: 255 }).primaryKey(),
+  id: varchar("id", { length: 36 }).primaryKey(),
   identifier: varchar("identifier", { length: 255 }).notNull(),
   value: text("value").notNull(),
   expiresAt: timestamp("expires_at").notNull(),
-  userId: varchar("user_id", { length: 255 }).references(() => user.id),
+  userId: varchar("user_id", { length: 36 }).references(() => user.id),
   createdAt: timestamp("created_at"),
   updatedAt: timestamp("updated_at"),
 });
@@ -199,7 +205,7 @@ export const verification = mysqlTable("verification", {
 // Bersifat referensi (belum dipakai flights.airline yang tetap teks bebas
 // agar tidak mengganggu integrasi SIMTAR yang sudah berjalan).
 export const maskapai = mysqlTable("maskapai", {
-  id: int("id").autoincrement().primaryKey(),
+  id: uuidPk(),
   nama: varchar("nama", { length: 100 }).notNull(),
   kode: varchar("kode", { length: 10 }),
   created_at: timestamp("created_at").defaultNow().notNull(),
@@ -210,10 +216,10 @@ export const maskapai = mysqlTable("maskapai", {
 // CATATAN: tidak ada data pilot di kode/website manapun sebelum ini.
 // Data isi (seed) untuk tabel ini bersifat CONTOH, bukan data pilot sungguhan.
 export const pilot = mysqlTable("pilot", {
-  id: int("id").autoincrement().primaryKey(),
+  id: uuidPk(),
   nama: varchar("nama", { length: 100 }).notNull(),
   nomor_lisensi: varchar("nomor_lisensi", { length: 50 }),
-  maskapai_id: int("maskapai_id").notNull().references(() => maskapai.id),
+  maskapai_id: uuidFk("maskapai_id").notNull().references(() => maskapai.id),
   created_at: timestamp("created_at").defaultNow().notNull(),
   updated_at: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -222,7 +228,7 @@ export const pilot = mysqlTable("pilot", {
 // Menggantikan konten "workUnits" yang sebelumnya hardcode di
 // src/app/(flight)/unit-kerja/page.tsx.
 export const divisi = mysqlTable("divisi", {
-  id: int("id").autoincrement().primaryKey(),
+  id: uuidPk(),
   nama: varchar("nama", { length: 100 }).notNull(),
   deskripsi: text("deskripsi"),
   created_at: timestamp("created_at").defaultNow().notNull(),
@@ -233,12 +239,12 @@ export const divisi = mysqlTable("divisi", {
 // Menggantikan konten "officials"/"leaderProfile" yang sebelumnya
 // hardcode di src/app/(flight)/informasi-berkala/page.tsx.
 export const pegawai = mysqlTable("pegawai", {
-  id: int("id").autoincrement().primaryKey(),
+  id: uuidPk(),
   nama: varchar("nama", { length: 150 }).notNull(),
   jabatan: varchar("jabatan", { length: 150 }),
   pendidikan_terakhir: varchar("pendidikan_terakhir", { length: 50 }),
-  divisi_id: int("divisi_id").references(() => divisi.id),
-  role_id: int("role_id").references(() => role.id),
+  divisi_id: uuidFk("divisi_id").references(() => divisi.id),
+  role_id: uuidFk("role_id").references(() => role.id),
   created_at: timestamp("created_at").defaultNow().notNull(),
   updated_at: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -249,7 +255,7 @@ export const pegawai = mysqlTable("pegawai", {
 // (tetap teks bebas apa adanya, supaya tidak mengganggu integrasi
 // SIMTAR yang sudah berjalan). Tabel ini baru berdiri sendiri dulu.
 export const destinasi = mysqlTable("destinasi", {
-  id: int("id").autoincrement().primaryKey(),
+  id: uuidPk(),
   kode_bandara: varchar("kode_bandara", { length: 10 }),
   nama_kota: varchar("nama_kota", { length: 100 }).notNull(),
   created_at: timestamp("created_at").defaultNow().notNull(),
@@ -264,7 +270,7 @@ export const destinasi = mysqlTable("destinasi", {
 // halaman/form nyata yang mengisi datanya -- itu langkah
 // implementasi lanjutan yang terpisah.
 export const penumpang = mysqlTable("penumpang", {
-  id: int("id").autoincrement().primaryKey(),
+  id: uuidPk(),
   nama: varchar("nama", { length: 150 }).notNull(),
   nomor_identitas: varchar("nomor_identitas", { length: 50 }),
   kontak: varchar("kontak", { length: 30 }),
@@ -276,7 +282,7 @@ export const penumpang = mysqlTable("penumpang", {
 // Tabel BARU sesuai hasil ACC ERD Chen. Berdiri sendiri, TIDAK
 // menggantikan tabel `user` (yang tetap wajib ada untuk Better Auth).
 export const role = mysqlTable("role", {
-  id: int("id").autoincrement().primaryKey(),
+  id: uuidPk(),
   nama_role: varchar("nama_role", { length: 50 }).notNull(),
   deskripsi: text("deskripsi"),
   created_at: timestamp("created_at").defaultNow().notNull(),
@@ -289,11 +295,11 @@ export const role = mysqlTable("role", {
 // dipakai aplikasi yang berjalan. Data di sini adalah salinan/contoh,
 // bukan sumber data otomatis untuk halaman publik.
 export const penerbangan = mysqlTable("penerbangan", {
-  id: int("id").autoincrement().primaryKey(),
-  maskapai_id: int("maskapai_id").notNull().references(() => maskapai.id),
-  pilot_id: int("pilot_id").notNull().references(() => pilot.id),
-  destinasi_id: int("destinasi_id").notNull().references(() => destinasi.id),
-  penumpang_id: int("penumpang_id").references(() => penumpang.id),
+  id: uuidPk(),
+  maskapai_id: uuidFk("maskapai_id").notNull().references(() => maskapai.id),
+  pilot_id: uuidFk("pilot_id").notNull().references(() => pilot.id),
+  destinasi_id: uuidFk("destinasi_id").notNull().references(() => destinasi.id),
+  penumpang_id: uuidFk("penumpang_id").references(() => penumpang.id),
   tanggal: date("tanggal", { mode: "string" }),
   jam: varchar("jam", { length: 5 }),
   seat: varchar("seat", { length: 10 }),
@@ -305,7 +311,7 @@ export const penerbangan = mysqlTable("penerbangan", {
 
 // ─── DOKUMEN PUBLIK ───────────────────────────────────────────
 export const publicDocuments = mysqlTable("public_documents", {
-  id: int("id").autoincrement().primaryKey(),
+  id: uuidPk(),
   category: varchar("category", { length: 40 }).notNull(),
   subcategory: varchar("subcategory", { length: 50 }),
   title: varchar("title", { length: 255 }).notNull(),
@@ -316,7 +322,7 @@ export const publicDocuments = mysqlTable("public_documents", {
   total_pages: int("total_pages").default(0).notNull(),
   is_published: boolean("is_published").default(true).notNull(),
   access_type: varchar("access_type", { length: 20 }).default("umum").notNull(),
-  pegawai_id: int("pegawai_id").references(() => pegawai.id),
+  pegawai_id: uuidFk("pegawai_id").references(() => pegawai.id),
   created_at: timestamp("created_at").defaultNow().notNull(),
   updated_at: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -324,7 +330,7 @@ export const publicDocuments = mysqlTable("public_documents", {
 // ─── PERMOHONAN / KEBERATAN INFORMASI ─────────────────────────
 export const informationRequests = mysqlTable("information_requests", {
   // ID acak UUID v4 agar data pemohon tidak dapat ditebak dengan mencoba ID 1, ID 2, dan seterusnya.
-  id: varchar("id", { length: 36 }).primaryKey().$defaultFn(() => randomUUID()),
+  id: uuidPk(),
   request_type: varchar("request_type", { length: 20 }).notNull(),
   email: varchar("email", { length: 255 }).notNull(),
   name: varchar("name", { length: 150 }).notNull(),
@@ -344,7 +350,7 @@ export const informationRequests = mysqlTable("information_requests", {
   submitted_on: date("submitted_on", { mode: "string" }).notNull(),
   status: varchar("status", { length: 20 }).default("pending").notNull(),
   admin_note: text("admin_note"),
-  ditangani_oleh: int("ditangani_oleh").references(() => pegawai.id),
+  ditangani_oleh: uuidFk("ditangani_oleh").references(() => pegawai.id),
   created_at: timestamp("created_at").defaultNow().notNull(),
   updated_at: timestamp("updated_at").defaultNow().notNull(),
 });

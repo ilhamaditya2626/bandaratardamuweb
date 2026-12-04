@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { getPegawaiId } from "@/lib/admin-crud";
 import { createDocument, deleteDocument, listAllDocumentsAdmin, updateDocument } from "@/services/information.service";
 import { DocumentUploadError, saveUploadedDocument, countPdfPages } from "@/lib/document-upload";
+import { parseId } from "@/lib/id";
 
 async function allowed(r: NextRequest) {
   try {
@@ -40,8 +41,8 @@ export async function POST(r: NextRequest) {
     if (contentType.includes("application/json")) {
       const body = await r.json();
       if (body.action === "delete" || body._method === "DELETE") {
-        const id = Number(body.id);
-        if (!Number.isInteger(id)) {
+        const id = parseId(body.id);
+        if (!id) {
           return NextResponse.json({ success: false, error: "ID tidak valid" }, { status: 400 });
         }
         await deleteDocument(id);
@@ -140,10 +141,10 @@ export async function DELETE(r: NextRequest) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }
     const { id } = await r.json();
-    if (!Number.isInteger(Number(id))) {
+    if (!parseId(id)) {
       return NextResponse.json({ success: false, error: "ID tidak valid" }, { status: 400 });
     }
-    await deleteDocument(Number(id));
+    await deleteDocument(parseId(id) ?? "");
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("DELETE /api/admin/documents error:", error);
@@ -152,10 +153,10 @@ export async function DELETE(r: NextRequest) {
 }
 
 async function executeUpdateDocument(body: any) {
-  const id = Number(body.id);
+  const id = parseId(body.id);
   const category = String(body.category || "");
   const title = String(body.title || "").trim();
-  if (!Number.isInteger(id) || !categories.includes(category) || !title) {
+  if (!id || !categories.includes(category) || !title) {
     return NextResponse.json({ success: false, error: "ID, kategori, dan judul wajib diisi." }, { status: 400 });
   }
   // Jenis akses hanya boleh "umum" atau "rahasia"; nilai lain ditolak.

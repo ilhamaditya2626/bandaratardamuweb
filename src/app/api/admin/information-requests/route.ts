@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-async function executeUpdateRequest(body: any, pegawaiId: number | null) {
+async function executeUpdateRequest(body: any, pegawaiId: string | null) {
   // ID permohonan berupa UUID v4.
   const id = body.id;
   if (!isUuidV4(id)) {

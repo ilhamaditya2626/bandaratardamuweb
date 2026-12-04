@@ -44,7 +44,7 @@ function getAdminCategoryLabel(document: Pick<PublicDoc, "category" | "subcatego
 }
 
 interface PublicDoc {
-  id: number;
+  id: string;
   category: string;
   subcategory?: string | null;
   title: string;
@@ -160,7 +160,7 @@ export default function DocumentsAdminPage() {
     }
   }
 
-  async function remove(id: number, title: string) {
+  async function remove(id: string, title: string) {
     if (!confirm(`Hapus dokumen "${title}"?`)) return;
 
     try {

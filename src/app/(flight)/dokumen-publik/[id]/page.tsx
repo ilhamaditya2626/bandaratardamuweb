@@ -24,7 +24,7 @@ const subcategoryLabels: Record<string, string> = {
 };
 
 interface DocumentDetail {
-  id: number;
+  id: string;
   title: string;
   category: string;
   subcategory?: string | null;

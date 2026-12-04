@@ -12,13 +12,13 @@ export async function createDestinasi(data: { kode_bandara?: string; nama_kota: 
   return result;
 }
 
-export async function updateDestinasi(id: number, data: Partial<{ kode_bandara: string; nama_kota: string }>) {
+export async function updateDestinasi(id: string, data: Partial<{ kode_bandara: string; nama_kota: string }>) {
   await db.update(destinasi).set({ ...data, updated_at: new Date() }).where(eq(destinasi.id, id));
   const [result] = await db.select().from(destinasi).where(eq(destinasi.id, id)).limit(1);
   return result;
 }
 
-export async function deleteDestinasi(id: number) {
+export async function deleteDestinasi(id: string) {
   const [result] = await db.select().from(destinasi).where(eq(destinasi.id, id)).limit(1);
   if (!result) return undefined;
   await db.delete(destinasi).where(eq(destinasi.id, id));

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { getPegawaiId } from "@/lib/admin-crud";
 import { deleteFeedback, getAllFeedback, markFeedbackHandled } from "@/services/feedback.service";
+import { parseId } from "@/lib/id";
 
 async function verifyAdmin(request: NextRequest) {
   const session = await auth.api.getSession({
@@ -54,8 +55,8 @@ export async function PUT(request: NextRequest) {
       body = {};
     }
 
-    const id = Number(body.id);
-    if (!Number.isFinite(id)) {
+    const id = parseId(body.id);
+    if (!id) {
       return NextResponse.json(
         { success: false, error: "ID kritik dan saran tidak valid" },
         { status: 400 },
@@ -98,8 +99,8 @@ export async function DELETE(request: NextRequest) {
       body = {};
     }
 
-    const id = Number(body.id);
-    if (!Number.isFinite(id)) {
+    const id = parseId(body.id);
+    if (!id) {
       return NextResponse.json(
         { success: false, error: "ID kritik dan saran tidak valid" },
         { status: 400 },

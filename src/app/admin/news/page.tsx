@@ -52,7 +52,7 @@ function formatNewsDescription(content: string, maxSentences: number = 2, maxCha
 
 export default function NewsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const page = 1;
   const limit = 50;
 
@@ -233,7 +233,7 @@ export default function NewsPage() {
     }
   };
 
-  const handleDelete = (id: number) => {
+  const handleDelete = (id: string) => {
     if (!confirm("Hapus berita ini?")) return;
     deleteMutation.mutate(id);
   };

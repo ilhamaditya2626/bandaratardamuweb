@@ -2,6 +2,7 @@ import fs from "fs/promises";
 import { NextRequest, NextResponse } from "next/server";
 import { getDocument } from "@/services/information.service";
 import { ensureDocumentPreview, resolveDiskPathFromUrl } from "@/lib/pdf-preview";
+import { parseId } from "@/lib/id";
 
 export const runtime = "nodejs";
 
@@ -10,8 +11,8 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const docId = Number(id);
-  if (!Number.isInteger(docId)) {
+  const docId = parseId(id);
+  if (!docId) {
     return new NextResponse("Dokumen tidak ditemukan", { status: 404 });
   }
 

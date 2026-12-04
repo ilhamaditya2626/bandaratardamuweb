@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { db } from "@/db";
@@ -63,9 +64,16 @@ export const auth = betterAuth({
     disableSignUp: true,
   },
   session: {
-    expiresIn: 60 * 60 * 24 * 7, // 7 days
+    expiresIn: 60 * 60 * 24, // 1 hari: setelah 24 jam admin wajib login ulang
+    // Masa sesi tidak diperpanjang otomatis, jadi tetap berakhir 24 jam setelah login.
+    disableSessionRefresh: true,
   },
   advanced: {
     useSecureCookies: isProduction,
+    // ID akun, sesi, dan verifikasi juga memakai UUID v4 (varchar 36),
+    // sama seperti seluruh tabel lain.
+    database: {
+      generateId: () => randomUUID(),
+    },
   },
 });

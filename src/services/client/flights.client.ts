@@ -3,7 +3,7 @@ import { ApiClient } from "@/lib/api-client";
 // ─── Types ──────────────────────────────────────────────────────
 
 export interface Flight {
-  id: number;
+  id: string;
   flight_no: string;
   airline: string;
 
@@ -37,7 +37,7 @@ export interface CreateFlightPayload {
   flight_date: string;
 }
 
-export type UpdateFlightPayload = { id: number } & Partial<CreateFlightPayload>;
+export type UpdateFlightPayload = { id: string } & Partial<CreateFlightPayload>;
 
 // ─── Service ─────────────────────────────────────────────────────
 
@@ -56,6 +56,6 @@ export const FlightsClientService = {
   updateFlight: (payload: UpdateFlightPayload) =>
     ApiClient.post<{ success: boolean; data: Flight }>("/admin/flights", payload),
 
-  deleteFlight: (id: number) =>
+  deleteFlight: (id: string) =>
     ApiClient.post<{ success: boolean; data: Flight }>("/admin/flights", { action: "delete", id }),
 };

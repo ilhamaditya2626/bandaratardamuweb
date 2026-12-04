@@ -39,11 +39,11 @@ const passengerSchema = z.object({
 });
 
 const passengerUpdateSchema = passengerSchema.extend({
-  id: z.coerce.number().int().positive("ID data tidak valid"),
+  id: z.string().trim().uuid("ID data tidak valid"),
 });
 
 const passengerDeleteSchema = z.object({
-  id: z.coerce.number().int().positive("ID data tidak valid"),
+  id: z.string().trim().uuid("ID data tidak valid"),
 });
 
 // ─── POST ───────────────────────────────────────────────────

@@ -1,7 +1,7 @@
 import { ApiClient } from "@/lib/api-client";
 
 export interface FeedbackSubmission {
-  id: number;
+  id: string;
   name: string;
   message: string;
   status: string;
@@ -24,9 +24,9 @@ export const FeedbackClientService = {
       pagination: FeedbackPagination;
     }>(`/admin/feedback?page=${page}&limit=${limit}`),
 
-  markHandled: (id: number) =>
+  markHandled: (id: string) =>
     ApiClient.post<{ success: boolean; data: FeedbackSubmission }>('/admin/feedback', { id }),
 
-  deleteFeedback: (id: number) =>
-    ApiClient.post<{ success: boolean; data: { id: number } }>("/admin/feedback/delete", { id }),
+  deleteFeedback: (id: string) =>
+    ApiClient.post<{ success: boolean; data: { id: string } }>("/admin/feedback/delete", { id }),
 };

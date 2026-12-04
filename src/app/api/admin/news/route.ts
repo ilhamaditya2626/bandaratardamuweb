@@ -5,6 +5,7 @@ import { auth } from "@/lib/auth";
 import { getPegawaiId } from "@/lib/admin-crud";
 import { ImageUploadError, saveImageAsWebp } from "@/lib/image-upload";
 import { createNews, deleteNews, updateNews } from "@/services/news.service";
+import { parseId } from "@/lib/id";
 
 export const runtime = "nodejs";
 
@@ -39,7 +40,7 @@ function triggerRevalidation(slug?: string | null) {
   }
 }
 
-async function handleCreate(formData: FormData, pegawai_id: number | null) {
+async function handleCreate(formData: FormData, pegawai_id: string | null) {
   const title = formData.get("title")?.toString()?.trim();
   const content = formData.get("content")?.toString()?.trim();
   const image = formData.get("image") as File | null;
@@ -86,8 +87,8 @@ async function handleUpdate(formData: FormData) {
     );
   }
 
-  const id = parseInt(idStr, 10);
-  if (isNaN(id)) {
+  const id = parseId(idStr);
+  if (!id) {
     return NextResponse.json(
       { success: false, error: "ID berita tidak valid." },
       { status: 400 }
@@ -149,8 +150,8 @@ export async function POST(request: NextRequest) {
       const body = await request.json();
 
       if (body.action === "delete" || body._method === "DELETE") {
-        const id = Number(body.id);
-        if (!id || isNaN(id)) {
+        const id = parseId(body.id);
+        if (!id) {
           return NextResponse.json({ success: false, error: "ID berita wajib diisi" }, { status: 400 });
         }
         const article = await deleteNews(id);
@@ -162,8 +163,8 @@ export async function POST(request: NextRequest) {
       }
 
       if (body.id || body.action === "update" || body._method === "PUT") {
-        const id = Number(body.id);
-        if (!id || isNaN(id)) {
+        const id = parseId(body.id);
+        if (!id) {
           return NextResponse.json({ success: false, error: "ID berita wajib diisi" }, { status: 400 });
         }
         const { id: _, ...data } = body;
@@ -188,8 +189,8 @@ export async function POST(request: NextRequest) {
 
     // Jika action delete via FormData
     if (action === "delete") {
-      const id = parseInt(idStr || "", 10);
-      if (isNaN(id)) {
+      const id = parseId(idStr);
+      if (!id) {
         return NextResponse.json({ success: false, error: "ID berita tidak valid." }, { status: 400 });
       }
       const article = await deleteNews(id);

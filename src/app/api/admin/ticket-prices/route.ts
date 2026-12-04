@@ -6,6 +6,7 @@ import {
   getTicketPrices,
   updateTicketPrice,
 } from "@/services/ticket-prices.service";
+import { parseId } from "@/lib/id";
 
 async function verifyAdmin(request: NextRequest) {
   return auth.api.getSession({
@@ -51,8 +52,8 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
 
     if (body.action === "delete") {
-      const id = Number(body.id);
-      if (!id || isNaN(id)) {
+      const id = parseId(body.id);
+      if (!id) {
         return NextResponse.json({ success: false, error: "Field 'id' wajib diisi" }, { status: 400 });
       }
       const deleted = await deleteTicketPrice(id);
@@ -64,7 +65,7 @@ export async function POST(request: NextRequest) {
 
     if (body.id) {
       const { id, ...data } = body;
-      const price = await updateTicketPrice(Number(id), data);
+      const price = await updateTicketPrice(parseId(id) ?? "", data);
       if (!price) {
         return NextResponse.json({ success: false, error: "Harga tiket tidak ditemukan" }, { status: 404 });
       }
@@ -119,7 +120,7 @@ export async function PUT(request: NextRequest) {
     }
 
     const { id, ...data } = body;
-    const price = await updateTicketPrice(Number(id), data);
+    const price = await updateTicketPrice(parseId(id) ?? "", data);
 
     if (!price) {
       return NextResponse.json(
@@ -163,7 +164,7 @@ export async function DELETE(request: NextRequest) {
       );
     }
 
-    const price = await deleteTicketPrice(Number(body.id));
+    const price = await deleteTicketPrice(parseId(body.id) ?? "");
 
     if (!price) {
       return NextResponse.json(

@@ -1,7 +1,7 @@
 import { ApiClient } from "@/lib/api-client";
 
 export interface Penginapan {
-  id: number;
+  id: string;
   category: string;
   name: string;
   description: string | null;
@@ -36,6 +36,6 @@ export const PenginapanClientService = {
   update: (payload: FormData) =>
     ApiClient.post<PenginapanItemResponse>("/admin/penginapan", payload),
 
-  remove: (id: number) =>
+  remove: (id: string) =>
     ApiClient.post<PenginapanItemResponse>("/admin/penginapan/delete", { id }),
 };

@@ -52,7 +52,7 @@ export function useDeleteFlight(options?: {
 }) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: number) => FlightsClientService.deleteFlight(id),
+    mutationFn: (id: string) => FlightsClientService.deleteFlight(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-flights"] });
       queryClient.invalidateQueries({ queryKey: ["flights"] });

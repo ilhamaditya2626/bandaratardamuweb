@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { AdminReturnLink } from "@/components/admin-return-link";
 
 export function PublicHeaderShell() {
   const pathname = usePathname();
@@ -154,6 +155,7 @@ export function PublicHeaderShell() {
           <Link href="/bantuan" className={`header__nav-link ${pathname === "/bantuan" ? "active" : ""}`}>
             Bantuan
           </Link>
+          <AdminReturnLink />
         </nav>
 
         {pathname !== "/" && (
@@ -164,6 +166,7 @@ export function PublicHeaderShell() {
           </button>
         )}
       </div>
+      <AdminReturnLink variant="floating" />
     </header>
   );
 }

@@ -30,7 +30,7 @@ export interface TrendChart {
 
 
 export interface PassengerLog {
-  id: string | number;
+  id: string;
   date: string;
   airline: string | null;
   flight_type: "arrival" | "departure" | null;

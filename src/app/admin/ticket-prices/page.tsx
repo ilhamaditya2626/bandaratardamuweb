@@ -64,7 +64,7 @@ function formatDays(days: string[]) {
 export default function TicketPricesAdminPage() {
   const { data: response, isLoading, isError } = useGetTicketPrices();
 
-  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [selectedRoute, setSelectedRoute] = useState(routeValue("Kupang", "Sabu"));
   const [flightType, setFlightType] = useState<TicketFlightType>("reguler");
   const [operatingDays, setOperatingDays] = useState<string[]>([
@@ -160,7 +160,7 @@ export default function TicketPricesAdminPage() {
     setStatusMsg(null);
   }
 
-  function handleDelete(id: number) {
+  function handleDelete(id: string) {
     if (!confirm("Hapus harga tiket ini?")) return;
     deleteMutation.mutate(id);
   }

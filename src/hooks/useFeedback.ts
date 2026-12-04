@@ -15,7 +15,7 @@ export function useDeleteFeedback(options?: {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (id: number) => FeedbackClientService.deleteFeedback(id),
+    mutationFn: (id: string) => FeedbackClientService.deleteFeedback(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-feedback"] });
       options?.onSuccess?.();
@@ -33,7 +33,7 @@ export function useMarkFeedbackHandled(options?: {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (id: number) => FeedbackClientService.markHandled(id),
+    mutationFn: (id: string) => FeedbackClientService.markHandled(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-feedback"] });
       options?.onSuccess?.();

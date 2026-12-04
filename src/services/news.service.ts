@@ -67,7 +67,7 @@ export async function createNews(data: {
   content: string;
   image_url?: string;
   author?: string;
-  pegawai_id?: number | null;
+  pegawai_id?: string | null;
   created_at?: Date;
 }) {
   const baseSlug = slugify(data.title, { lower: true, strict: true }) || "berita";
@@ -114,7 +114,7 @@ export async function createNews(data: {
 
 // ─── Update news article ──────────────────────────────────────
 export async function updateNews(
-  id: number,
+  id: string,
   data: Partial<{
     title: string;
     content: string;
@@ -152,7 +152,7 @@ export async function updateNews(
 }
 
 // ─── Delete news article ──────────────────────────────────────
-export async function deleteNews(id: number) {
+export async function deleteNews(id: string) {
   const [result] = await db.select().from(news).where(eq(news.id, id)).limit(1);
 
   if (!result) return undefined;

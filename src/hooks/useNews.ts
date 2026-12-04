@@ -62,7 +62,7 @@ export function useDeleteNews(options?: {
 }) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: number) => NewsClientService.deleteNews(id),
+    mutationFn: (id: string) => NewsClientService.deleteNews(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-news"] });
       queryClient.invalidateQueries({ queryKey: ["news"] });

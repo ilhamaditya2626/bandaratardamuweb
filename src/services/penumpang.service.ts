@@ -12,13 +12,13 @@ export async function createPenumpang(data: { nama: string; nomor_identitas?: st
   return result;
 }
 
-export async function updatePenumpang(id: number, data: Partial<{ nama: string; nomor_identitas: string; kontak: string }>) {
+export async function updatePenumpang(id: string, data: Partial<{ nama: string; nomor_identitas: string; kontak: string }>) {
   await db.update(penumpang).set({ ...data, updated_at: new Date() }).where(eq(penumpang.id, id));
   const [result] = await db.select().from(penumpang).where(eq(penumpang.id, id)).limit(1);
   return result;
 }
 
-export async function deletePenumpang(id: number) {
+export async function deletePenumpang(id: string) {
   const [result] = await db.select().from(penumpang).where(eq(penumpang.id, id)).limit(1);
   if (!result) return undefined;
   await db.delete(penumpang).where(eq(penumpang.id, id));

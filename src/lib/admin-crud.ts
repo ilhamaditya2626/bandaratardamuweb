@@ -4,8 +4,9 @@ import { desc, eq } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { user } from "@/db/schema";
+import { parseId } from "@/lib/id";
 
-export type FieldType = "string" | "number" | "boolean" | "date" | "datetime";
+export type FieldType = "string" | "number" | "id" | "boolean" | "date" | "datetime";
 export type CrudField = { name: string; type: FieldType; required?: boolean };
 
 type Options = {
@@ -31,6 +32,7 @@ function parseValue(field: CrudField, raw: unknown): unknown {
   if (field.type === "boolean") return raw === true || raw === "true" || raw === 1 || raw === "1";
   if (raw === undefined || raw === null || String(raw).trim() === "") return null;
   const text = String(raw).trim();
+  if (field.type === "id") return parseId(text) ?? undefined; // foreign key UUID
   if (field.type === "number") {
     const n = Number(text);
     return Number.isFinite(n) ? n : undefined; // undefined = tidak valid
@@ -65,7 +67,7 @@ export function createAdminCrud(options: Options) {
   async function GET(request: NextRequest) {
     if (!(await getSession(request))) return fail("Unauthorized", 401);
     try {
-      const data = await db.select().from(table).orderBy(desc(table.id)).limit(500);
+      const data = await db.select().from(table).orderBy(desc("created_at" in table ? table.created_at : table.id)).limit(500);
       return NextResponse.json({ success: true, data });
     } catch (error) {
       console.error(error);
@@ -98,7 +100,7 @@ export function createAdminCrud(options: Options) {
     if (!session) return fail("Unauthorized", 401);
     try {
       const body = await request.json();
-      const id = Number(body.id);
+      const id = parseId(body.id);
       if (!id) return fail("ID tidak valid", 400);
       const { values, error } = buildValues(fields, body, "update");
       if (error) return fail(error, 400);
@@ -120,10 +122,11 @@ export function createAdminCrud(options: Options) {
   async function DELETE(request: NextRequest) {
     if (!(await getSession(request))) return fail("Unauthorized", 401);
     try {
-      const { id } = await request.json();
-      const [existing] = await db.select().from(table).where(eq(table.id, Number(id))).limit(1);
+      const id = parseId((await request.json())?.id);
+      if (!id) return fail("ID tidak valid", 400);
+      const [existing] = await db.select().from(table).where(eq(table.id, id)).limit(1);
       if (!existing) return fail(`Data ${label} tidak ditemukan`, 404);
-      await db.delete(table).where(eq(table.id, Number(id)));
+      await db.delete(table).where(eq(table.id, id));
       return NextResponse.json({ success: true, data: existing });
     } catch (error) {
       const text = `${(error as any)?.message ?? ""} ${(error as any)?.cause?.message ?? ""}`;

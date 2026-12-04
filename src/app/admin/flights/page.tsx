@@ -19,7 +19,7 @@ export default function FlightsPage() {
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   // Form state
   const [flightNo, setFlightNo] = useState("");
@@ -141,7 +141,7 @@ export default function FlightsPage() {
     }
   };
 
-  const handleDelete = (id: number) => {
+  const handleDelete = (id: string) => {
     if (!confirm("Hapus jadwal ini?")) return;
     deleteMutation.mutate(id);
   };

@@ -8,8 +8,8 @@ const crud = createAdminCrud({
     { name: "nama", type: "string", required: true },
     { name: "jabatan", type: "string" },
     { name: "pendidikan_terakhir", type: "string" },
-    { name: "divisi_id", type: "number" },
-    { name: "role_id", type: "number" },
+    { name: "divisi_id", type: "id" },
+    { name: "role_id", type: "id" },
   ],
 });
 export const GET = crud.GET;

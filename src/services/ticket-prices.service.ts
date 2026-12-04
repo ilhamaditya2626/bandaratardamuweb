@@ -112,7 +112,7 @@ export async function createTicketPrice(data: {
 }
 
 export async function updateTicketPrice(
-  id: number,
+  id: string,
   data: Partial<{
     origin: string;
     destination: string;
@@ -164,7 +164,7 @@ export async function updateTicketPrice(
   return result ? normalizeTicketPriceRow(result) : result;
 }
 
-export async function deleteTicketPrice(id: number) {
+export async function deleteTicketPrice(id: string) {
   const [result] = await db
     .select()
     .from(ticketPrices)

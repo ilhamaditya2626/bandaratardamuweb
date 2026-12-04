@@ -15,5 +15,5 @@ export async function getAllPegawai() {
     })
     .from(pegawai)
     .leftJoin(divisi, eq(pegawai.divisi_id, divisi.id))
-    .orderBy(asc(pegawai.id));
+    .orderBy(asc(pegawai.created_at));
 }

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 type Doc = {
-  id: number;
+  id: string;
   title: string;
   file_url: string;
   document_date: string | null;

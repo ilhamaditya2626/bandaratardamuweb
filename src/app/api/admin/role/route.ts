@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { getRole, createRole, updateRole, deleteRole } from "@/services/role.service";
+import { parseId } from "@/lib/id";
 
 const unauthorized = () => NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
 const isAdmin = (request: NextRequest) => auth.api.getSession({ headers: request.headers });
@@ -28,7 +29,7 @@ export async function PUT(request: NextRequest) {
   if (!(await isAdmin(request))) return unauthorized();
   try {
     const form = await request.formData();
-    const id = Number(form.get("id"));
+    const id = parseId(form.get("id"));
     if (!id) return NextResponse.json({ success: false, error: "ID tidak valid" }, { status: 400 });
     const data = await updateRole(id, {
       nama_role: String(form.get("nama_role") || "").trim(),
@@ -44,7 +45,7 @@ export async function DELETE(request: NextRequest) {
   if (!(await isAdmin(request))) return unauthorized();
   try {
     const { id } = await request.json();
-    const data = await deleteRole(Number(id));
+    const data = await deleteRole(parseId(id) ?? "");
     if (!data) return NextResponse.json({ success: false, error: "Role tidak ditemukan" }, { status: 404 });
     return NextResponse.json({ success: true, data });
   } catch {

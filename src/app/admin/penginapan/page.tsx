@@ -31,7 +31,7 @@ export default function PenginapanAdminPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const [category, setCategory] = useState("");
   const [name, setName] = useState("");
@@ -204,7 +204,7 @@ export default function PenginapanAdminPage() {
     }
   }
 
-  function handleDelete(id: number) {
+  function handleDelete(id: string) {
     if (!confirm("Hapus penginapan ini?")) return;
     deleteMutation.mutate(id);
   }

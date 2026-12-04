@@ -44,7 +44,7 @@ const subcategoryLabels: Record<string, string> = {
 };
 
 interface PublicDoc {
-  id: number;
+  id: string;
   category: string;
   subcategory?: string | null;
   title: string;

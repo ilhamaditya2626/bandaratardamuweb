@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { AdminReturnLink } from "@/components/admin-return-link";
 import { useEffect, useState } from "react";
 
 const desktopNavItems = [
@@ -432,7 +433,11 @@ export default function FlightLayout({
                       className={`invisible absolute left-0 top-full mt-1 rounded-xl border border-gray-700 bg-[#1f2937] py-2 opacity-0 shadow-2xl transition-all duration-200 group-hover:visible group-hover:opacity-100 ${item.label === "Layanan Informasi" ? "w-72" : "w-56"
                         }`}
                     >
-                      {item.items.map((subItem) => (
+                      {item.items
+                        // Saat sedang berada di halaman menu induk, pilihan menu induk itu sendiri
+                        // tidak ditampilkan lagi; yang tersisa hanya sub-menunya.
+                        .filter((subItem) => !(pathname === item.href && subItem.href === item.href))
+                        .map((subItem) => (
                         <Link
                           key={subItem.href}
                           href={subItem.href}
@@ -461,6 +466,7 @@ export default function FlightLayout({
                   </Link>
                 );
               })}
+              <AdminReturnLink />
             </div>
 
             {!hideMobileHeaderButton && (
@@ -475,6 +481,7 @@ export default function FlightLayout({
             )}
           </div>
         </header>
+        <AdminReturnLink variant="floating" />
 
         <div
           onClick={() => setIsMenuOpen(false)}

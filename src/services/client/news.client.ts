@@ -3,7 +3,7 @@ import { ApiClient } from "@/lib/api-client";
 // ─── Types ──────────────────────────────────────────────────────
 
 export interface NewsArticle {
-  id: number;
+  id: string;
   title: string;
   slug: string;
   content: string;
@@ -22,7 +22,7 @@ export interface Pagination {
 
 export type CreateNewsPayload = FormData;
 
-export type UpdateNewsPayload = { id: number; data: FormData };
+export type UpdateNewsPayload = { id: string; data: FormData };
 
 // ─── Service ─────────────────────────────────────────────────────
 
@@ -44,6 +44,6 @@ export const NewsClientService = {
     return ApiClient.post<{ success: boolean; data: NewsArticle }>("/admin/news", payload.data);
   },
 
-  deleteNews: (id: number) =>
+  deleteNews: (id: string) =>
     ApiClient.post<{ success: boolean; data: NewsArticle }>("/admin/news/delete", { id }),
 };

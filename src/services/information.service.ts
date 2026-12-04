@@ -69,7 +69,7 @@ export async function listRequests() {
     return decoded as typeof row;
   });
 }
-export async function updateRequestStatus(id: string, status: string, admin_note?: string, ditangani_oleh?: number | null) { await db.update(informationRequests).set({ status, admin_note, ditangani_oleh, updated_at: new Date() }).where(eq(informationRequests.id, id)); }
+export async function updateRequestStatus(id: string, status: string, admin_note?: string, ditangani_oleh?: string | null) { await db.update(informationRequests).set({ status, admin_note, ditangani_oleh, updated_at: new Date() }).where(eq(informationRequests.id, id)); }
 export async function updateInformationRequest(id: string, data: Partial<typeof informationRequests.$inferInsert>) {
   // Jika admin mengubah tanggal pengajuan, tanggal masuk ikut disesuaikan.
   const created_at = typeof data.submitted_on === "string" ? entryDateFor(data.submitted_on) : undefined;
@@ -119,8 +119,8 @@ export async function listDocuments(category?: string, subcategory?: string, lat
 }
 export async function listAllDocumentsAdmin() { return db.select().from(publicDocuments).orderBy(desc(publicDocuments.created_at)); }
 export async function createDocument(data: typeof publicDocuments.$inferInsert) { return db.insert(publicDocuments).values(data); }
-export async function updateDocument(id: number, data: Partial<typeof publicDocuments.$inferInsert>) {
+export async function updateDocument(id: string, data: Partial<typeof publicDocuments.$inferInsert>) {
   await db.update(publicDocuments).set({ ...data, updated_at: new Date() }).where(eq(publicDocuments.id, id));
 }
-export async function deleteDocument(id: number) { return db.delete(publicDocuments).where(eq(publicDocuments.id, id)); }
-export async function getDocument(id: number) { const [document] = await db.select().from(publicDocuments).where(and(eq(publicDocuments.id, id), eq(publicDocuments.is_published, true))).limit(1); return document; }
+export async function deleteDocument(id: string) { return db.delete(publicDocuments).where(eq(publicDocuments.id, id)); }
+export async function getDocument(id: string) { const [document] = await db.select().from(publicDocuments).where(and(eq(publicDocuments.id, id), eq(publicDocuments.is_published, true))).limit(1); return document; }

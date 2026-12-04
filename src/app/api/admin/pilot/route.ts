@@ -7,7 +7,7 @@ const crud = createAdminCrud({
   fields: [
     { name: "nama", type: "string", required: true },
     { name: "nomor_lisensi", type: "string" },
-    { name: "maskapai_id", type: "number", required: true },
+    { name: "maskapai_id", type: "id", required: true },
   ],
 });
 export const GET = crud.GET;

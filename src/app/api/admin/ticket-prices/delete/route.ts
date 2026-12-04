@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { deleteTicketPrice } from "@/services/ticket-prices.service";
+import { parseId } from "@/lib/id";
 
 export const runtime = "nodejs";
 
@@ -32,7 +33,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const price = await deleteTicketPrice(Number(body.id));
+    const price = await deleteTicketPrice(parseId(body.id) ?? "");
 
     if (!price) {
       return NextResponse.json(

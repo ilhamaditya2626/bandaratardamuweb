@@ -55,7 +55,7 @@ export function useDeleteTicketPrice(options?: {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (id: number) => TicketPricesClientService.deletePrice(id),
+    mutationFn: (id: string) => TicketPricesClientService.deletePrice(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-ticket-prices"] });
       queryClient.invalidateQueries({ queryKey: ["public-ticket-prices"] });

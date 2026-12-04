@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { deletePenginapan } from "@/services/penginapan.service";
+import { parseId } from "@/lib/id";
 
 export const runtime = "nodejs";
 
@@ -32,7 +33,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const deleted = await deletePenginapan(Number(body.id));
+    const deleted = await deletePenginapan(parseId(body.id) ?? "");
 
     if (!deleted) {
       return NextResponse.json(

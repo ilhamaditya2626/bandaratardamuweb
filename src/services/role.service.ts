@@ -12,13 +12,13 @@ export async function createRole(data: { nama_role: string; deskripsi?: string }
   return result;
 }
 
-export async function updateRole(id: number, data: Partial<{ nama_role: string; deskripsi: string }>) {
+export async function updateRole(id: string, data: Partial<{ nama_role: string; deskripsi: string }>) {
   await db.update(role).set({ ...data, updated_at: new Date() }).where(eq(role.id, id));
   const [result] = await db.select().from(role).where(eq(role.id, id)).limit(1);
   return result;
 }
 
-export async function deleteRole(id: number) {
+export async function deleteRole(id: string) {
   const [result] = await db.select().from(role).where(eq(role.id, id)).limit(1);
   if (!result) return undefined;
   await db.delete(role).where(eq(role.id, id));

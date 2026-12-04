@@ -4,11 +4,11 @@ import { FormEvent, useEffect, useState } from "react";
 import { Edit2, Plus, Trash2, X } from "lucide-react";
 
 type Item = {
-  id: number; maskapai_id: number | null; pilot_id: number | null; destinasi_id: number | null; penumpang_id: number | null;
+  id: string; maskapai_id: string | null; pilot_id: string | null; destinasi_id: string | null; penumpang_id: string | null;
   tanggal: string | null; jam: string | null; seat: string | null; harga_tiket: number | null;
   nama_maskapai: string | null; nama_pilot: string | null; nama_kota: string | null; nama_penumpang: string | null;
 };
-type Option = { id: number; nama: string };
+type Option = { id: string; nama: string };
 const empty = { maskapai_id: "", pilot_id: "", destinasi_id: "", penumpang_id: "", tanggal: "", jam: "", seat: "", harga_tiket: "" };
 
 function formatCurrency(value: number | null) {
@@ -26,7 +26,7 @@ export default function PenerbanganTerpaduAdminPage() {
   const showCreate = () => { setEditing(null); setForm(empty); setOpen(true); };
   const showEdit = (item: Item) => { setEditing(item); setForm({ maskapai_id: item.maskapai_id ? String(item.maskapai_id) : "", pilot_id: item.pilot_id ? String(item.pilot_id) : "", destinasi_id: item.destinasi_id ? String(item.destinasi_id) : "", penumpang_id: item.penumpang_id ? String(item.penumpang_id) : "", tanggal: item.tanggal || "", jam: item.jam || "", seat: item.seat || "", harga_tiket: item.harga_tiket ? String(item.harga_tiket) : "" }); setOpen(true); };
   const submit = async (event: FormEvent) => { event.preventDefault(); setSaving(true); try { const body = new FormData(); Object.entries(form).forEach(([key, value]) => body.append(key, value)); if (editing) body.append("id", String(editing.id)); const response = await fetch("/api/admin/penerbangan", { method: editing ? "PUT" : "POST", body }); if (!response.ok) throw new Error(); setOpen(false); await load(); } catch { alert("Gagal menyimpan data."); } finally { setSaving(false); } };
-  const remove = async (id: number) => { if (!confirm("Hapus data ini?")) return; const response = await fetch("/api/admin/penerbangan", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) }); if (!response.ok) return alert("Gagal menghapus data."); await load(); };
+  const remove = async (id: string) => { if (!confirm("Hapus data ini?")) return; const response = await fetch("/api/admin/penerbangan", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) }); if (!response.ok) return alert("Gagal menghapus data."); await load(); };
 
   return <div className="space-y-6">
     <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">

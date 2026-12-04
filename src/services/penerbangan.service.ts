@@ -41,10 +41,10 @@ export async function getPenerbanganOptions() {
 }
 
 export interface PenerbanganInput {
-  maskapai_id: number;
-  pilot_id: number;
-  destinasi_id: number;
-  penumpang_id?: number | null;
+  maskapai_id: string;
+  pilot_id: string;
+  destinasi_id: string;
+  penumpang_id?: string | null;
   tanggal?: string | null;
   jam?: string | null;
   seat?: string | null;
@@ -57,13 +57,13 @@ export async function createPenerbangan(data: PenerbanganInput) {
   return result;
 }
 
-export async function updatePenerbangan(id: number, data: Partial<PenerbanganInput>) {
+export async function updatePenerbangan(id: string, data: Partial<PenerbanganInput>) {
   await db.update(penerbangan).set({ ...data, updated_at: new Date() }).where(eq(penerbangan.id, id));
   const [result] = await db.select().from(penerbangan).where(eq(penerbangan.id, id)).limit(1);
   return result;
 }
 
-export async function deletePenerbangan(id: number) {
+export async function deletePenerbangan(id: string) {
   const [result] = await db.select().from(penerbangan).where(eq(penerbangan.id, id)).limit(1);
   if (!result) return undefined;
   await db.delete(penerbangan).where(eq(penerbangan.id, id));

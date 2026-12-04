@@ -3,7 +3,7 @@ import { ApiClient } from "@/lib/api-client";
 export type TicketFlightType = "reguler" | "perintis";
 
 export interface TicketPrice {
-  id: number;
+  id: string;
   route_key: string;
   origin: string;
   destination: string;
@@ -24,7 +24,7 @@ export interface TicketPricePayload {
   is_active?: boolean;
 }
 
-export type UpdateTicketPricePayload = { id: number } & Partial<TicketPricePayload>;
+export type UpdateTicketPricePayload = { id: string } & Partial<TicketPricePayload>;
 
 type TicketPriceResponse = {
   success: boolean;
@@ -49,7 +49,7 @@ export const TicketPricesClientService = {
       payload
     ),
 
-  deletePrice: (id: number) =>
+  deletePrice: (id: string) =>
     ApiClient.post<{ success: boolean; data: TicketPrice }>(
       "/admin/ticket-prices/delete",
       { id }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { deleteUrgentInformation } from "@/services/urgent-information.service";
+import { parseId } from "@/lib/id";
 
 export const runtime = "nodejs";
 
@@ -13,8 +14,8 @@ export async function POST(request: NextRequest) {
     }
 
     const { id } = await request.json();
-    const numericId = Number(id);
-    if (!Number.isInteger(numericId) || numericId <= 0) {
+    const numericId = parseId(id);
+    if (!numericId) {
       return NextResponse.json({ success: false, error: "ID tidak valid" }, { status: 400 });
     }
 

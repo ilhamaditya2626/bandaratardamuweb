@@ -10,6 +10,7 @@ import {
   getPenginapan,
   updatePenginapan,
 } from "@/services/penginapan.service";
+import { parseId } from "@/lib/id";
 
 export const runtime = "nodejs";
 
@@ -119,7 +120,10 @@ export async function POST(request: NextRequest) {
 
     // Jika terdapat id, proses sebagai update
     if (idStr && idStr.trim() !== "") {
-      const id = parseInt(idStr, 10);
+      const id = parseId(idStr);
+      if (!id) {
+        return NextResponse.json({ success: false, error: "ID penginapan tidak valid" }, { status: 400 });
+      }
       const parsed = readBaseFields(formData);
       if (!parsed.success) {
         return NextResponse.json(
@@ -186,7 +190,10 @@ export async function PUT(request: NextRequest) {
         { status: 400 },
       );
     }
-    const id = parseInt(idStr, 10);
+    const id = parseId(idStr);
+    if (!id) {
+      return NextResponse.json({ success: false, error: "ID penginapan tidak valid" }, { status: 400 });
+    }
 
     const parsed = readBaseFields(formData);
     if (!parsed.success) {
@@ -233,7 +240,7 @@ export async function DELETE(request: NextRequest) {
       );
     }
 
-    const deleted = await deletePenginapan(Number(body.id));
+    const deleted = await deletePenginapan(parseId(body.id) ?? "");
     if (!deleted) {
       return NextResponse.json(
         { success: false, error: "Penginapan tidak ditemukan" },

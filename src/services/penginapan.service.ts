@@ -40,7 +40,7 @@ export interface PenginapanInput {
   price: number;
   phone?: string | null;
   is_active?: boolean;
-  dikelola_oleh?: number | null; // pegawai pengelola data penginapan
+  dikelola_oleh?: string | null; // pegawai pengelola data penginapan
 }
 
 export async function getPenginapan(includeInactive = false) {
@@ -53,7 +53,7 @@ export async function getPenginapan(includeInactive = false) {
         .select()
         .from(penginapan)
         .where(eq(penginapan.is_active, true))
-        .orderBy(asc(penginapan.id));
+        .orderBy(asc(penginapan.created_at));
 
   return rows.map(normalizeRow);
 }
@@ -84,7 +84,7 @@ export async function createPenginapan(data: PenginapanInput) {
 }
 
 export async function updatePenginapan(
-  id: number,
+  id: string,
   data: Partial<PenginapanInput>,
 ) {
   const payload: {
@@ -96,7 +96,7 @@ export async function updatePenginapan(
     price?: number;
     phone?: string | null;
     is_active?: boolean;
-    dikelola_oleh?: number | null;
+    dikelola_oleh?: string | null;
     updated_at: Date;
   } = {
     updated_at: new Date(),
@@ -126,7 +126,7 @@ export async function updatePenginapan(
   return result ? normalizeRow(result) : result;
 }
 
-export async function deletePenginapan(id: number) {
+export async function deletePenginapan(id: string) {
   const [result] = await db
     .select()
     .from(penginapan)

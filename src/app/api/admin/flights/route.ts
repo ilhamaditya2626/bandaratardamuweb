@@ -6,6 +6,7 @@ import {
   updateFlight,
   deleteFlight,
 } from "@/services/flights.service";
+import { parseId } from "@/lib/id";
 
 // ─── Auth middleware helper ───────────────────────────────────
 async function verifyAdmin(request: NextRequest) {
@@ -31,8 +32,8 @@ export async function POST(request: NextRequest) {
     // LiteSpeed pada server produksi menolak PUT dan DELETE. Semua mutasi
     // admin dikirim melalui POST agar tidak dihentikan sebelum mencapai API.
     if (body.action === "delete") {
-      const id = Number(body.id);
-      if (!Number.isInteger(id)) {
+      const id = parseId(body.id);
+      if (!id) {
         return NextResponse.json({ success: false, error: "Field 'id' wajib diisi" }, { status: 400 });
       }
       const flight = await deleteFlight(id);

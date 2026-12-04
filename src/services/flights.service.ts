@@ -46,7 +46,7 @@ export async function createFlight(data: {
 
 // ─── Update a flight ──────────────────────────────────────────
 export async function updateFlight(
-  id: number,
+  id: string,
   data: Partial<{
     flight_no: string;
     airline: string;
@@ -78,7 +78,7 @@ export async function updateFlight(
 }
 
 // ─── Delete a flight ──────────────────────────────────────────
-export async function deleteFlight(id: number) {
+export async function deleteFlight(id: string) {
   const [result] = await db
     .select()
     .from(flights)
