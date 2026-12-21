@@ -75,6 +75,46 @@ export async function markFeedbackHandled(id: string, pegawaiId: string | null) 
   return result;
 }
 
+// Admin dapat menyembunyikan kiriman yang tidak pantas dari halaman publik, atau menampilkannya kembali.
+export async function setFeedbackVisibility(id: string, sembunyikan: boolean) {
+  const [row] = await db.select().from(feedbackSubmissions).where(eq(feedbackSubmissions.id, id)).limit(1);
+  if (!row) return null;
+  const status = sembunyikan ? "disembunyikan" : row.ditangani_oleh ? "ditangani" : "new";
+  await db.update(feedbackSubmissions).set({ status }).where(eq(feedbackSubmissions.id, id));
+  return { ...row, status };
+}
+
+// Kritik dan saran untuk halaman publik (seperti ulasan): nama disamarkan, kiriman yang disembunyikan tidak tampil.
+function samarkanNama(nama: string) {
+  return nama
+    .trim()
+    .split(/\s+/)
+    .map((kata) => (kata ? `${kata[0].toUpperCase()}${"*".repeat(Math.min(Math.max(kata.length - 1, 2), 5))}` : ""))
+    .join(" ");
+}
+
+export async function listPublicFeedback(limit = 30) {
+  const rows = await db
+    .select({
+      id: feedbackSubmissions.id,
+      name: feedbackSubmissions.name,
+      message: feedbackSubmissions.message,
+      status: feedbackSubmissions.status,
+      created_at: sql<string>`DATE_FORMAT(${feedbackSubmissions.created_at}, '%Y-%m-%d')`,
+    })
+    .from(feedbackSubmissions)
+    .where(sql`${feedbackSubmissions.status} <> 'disembunyikan'`)
+    .orderBy(desc(feedbackSubmissions.created_at))
+    .limit(limit);
+  return rows.map((r) => ({
+    id: r.id,
+    nama: samarkanNama(decodeText(r.name) || "Anonim"),
+    pesan: decodeText(r.message),
+    ditangani: r.status === "ditangani",
+    tanggal: r.created_at,
+  }));
+}
+
 export async function deleteFeedback(id: string) {
   await db.delete(feedbackSubmissions).where(eq(feedbackSubmissions.id, id));
 

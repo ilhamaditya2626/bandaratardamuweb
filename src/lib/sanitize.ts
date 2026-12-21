@@ -79,7 +79,10 @@ export function cleanEmail(raw: unknown, label = "Email"): string {
 }
 
 export function cleanDate(raw: unknown, label = "Tanggal"): string {
-  const value = (typeof raw === "string" ? raw : "").trim();
+  const value = (typeof
+    
+    
+    raw === "string" ? raw : "").trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(new Date(`${value}T00:00:00Z`).getTime())) {
     throw new InputValidationError(`${label} tidak valid.`);
   }

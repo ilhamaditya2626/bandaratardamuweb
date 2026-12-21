@@ -12,10 +12,4 @@
   "fileRaw": {
     "type": "object",
     "constructor": "File",
-    "name": "Surat Masuk 2025.pdf",
-    "size": 7874719,
-    "mime": "application/pdf"
-  },
-  "isFileValid": true
-}
-
+    "name": "Surat Masuk 2025.pdf"

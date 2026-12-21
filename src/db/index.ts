@@ -9,9 +9,11 @@ if (!process.env.DATABASE_URL) {
   } catch {}
 }
 
-const connectionString =
-  process.env.DATABASE_URL ||
-  "mysql://tardamua1_airport:Tardamuairport@321@45.127.35.23:3306/tardamua1_airport";
+const connectionString = process.env.DATABASE_URL;
+
+if (!connectionString) {
+  throw new Error("DATABASE_URL belum diisi di file .env.");
+}
 
 const pool = mysql.createPool(connectionString);
 

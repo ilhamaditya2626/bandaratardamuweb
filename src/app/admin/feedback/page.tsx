@@ -1,8 +1,8 @@
 "use client";
 
-import { CheckCircle2, Inbox, MessageSquareText, RefreshCw, Sparkles, Trash2, UserRound } from "lucide-react";
+import { CheckCircle2, Eye, EyeOff, Inbox, MessageSquareText, RefreshCw, Sparkles, Trash2, UserRound } from "lucide-react";
 import { useMemo } from "react";
-import { useDeleteFeedback, useGetFeedback, useMarkFeedbackHandled } from "@/hooks/useFeedback";
+import { useDeleteFeedback, useGetFeedback, useMarkFeedbackHandled, useSetFeedbackVisibility } from "@/hooks/useFeedback";
 
 const monthNames = [
   "Januari",
@@ -75,6 +75,7 @@ export default function FeedbackAdminPage() {
   const limit = 100;
   const { data: response, isLoading, isFetching, refetch } = useGetFeedback(page, limit);
   const deleteMutation = useDeleteFeedback();
+  const visibilityMutation = useSetFeedbackVisibility();
   const handleMutation = useMarkFeedbackHandled({
     onError: (error) => window.alert(error.message || "Gagal menandai kritik dan saran"),
   });
@@ -193,7 +194,11 @@ export default function FeedbackAdminPage() {
                     <div>
                       <div className="flex flex-wrap items-center gap-3">
                         <h4 className="font-semibold text-slate-950">{item.name}</h4>
-                        {item.status === "ditangani" ? (
+                        {item.status === "disembunyikan" ? (
+                          <span className="rounded-full bg-red-50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-red-700">
+                            Disembunyikan dari publik
+                          </span>
+                        ) : item.status === "ditangani" ? (
                           <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-slate-600">
                             Ditangani
                           </span>
@@ -217,7 +222,17 @@ export default function FeedbackAdminPage() {
                     <time className="text-sm font-medium text-slate-400">
                       {formatFeedbackDate(item.created_at)}
                     </time>
-                    {item.status !== "ditangani" && (
+                    <button
+                      type="button"
+                      onClick={() => visibilityMutation.mutate({ id: item.id, hide: item.status !== "disembunyikan" })}
+                      disabled={visibilityMutation.isPending}
+                      className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-60"
+                      title="Atur tampil atau tidaknya kiriman ini di halaman publik"
+                    >
+                      {item.status === "disembunyikan" ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                      {item.status === "disembunyikan" ? "Tampilkan" : "Sembunyikan"}
+                    </button>
+                    {item.status !== "ditangani" && item.status !== "disembunyikan" && (
                       <button
                         type="button"
                         onClick={() => handleMutation.mutate(item.id)}

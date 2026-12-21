@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { CatatanPimpinanPanel } from "./catatan-pimpinan";
 import { authClient } from "@/lib/auth-client";
 import {
   Plane,
@@ -27,6 +28,7 @@ import {
   UserCheck,
   Menu,
   X,
+  ClipboardList,
 } from "lucide-react";
 
 const navItems = [
@@ -52,14 +54,28 @@ const navItems = [
   { name: "Pengaturan", href: "/admin/settings", icon: Settings },
 ];
 
+// Menu untuk role Pimpinan: hanya dashboard kinerja dan laporan (tanpa menu kelola data).
+const navPimpinan = [
+  { name: "Dashboard Pimpinan", href: "/admin/pimpinan", icon: LayoutDashboard },
+  { name: "Laporan", href: "/admin/pimpinan/laporan", icon: ClipboardList },
+];
+
 interface AdminShellProps {
   children: React.ReactNode;
   userName: string;
   userEmail: string;
+  peran?: "admin" | "pimpinan";
 }
 
-export function AdminShell({ children, userName, userEmail }: AdminShellProps) {
+export function AdminShell({ children, userName, userEmail, peran = "admin" }: AdminShellProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const menu = peran === "pimpinan" ? navPimpinan : navItems;
+
+  // Pengaman tambahan di sisi tampilan: pimpinan selalu dikembalikan ke area pimpinan.
+  useEffect(() => {
+    if (peran === "pimpinan" && !pathname.startsWith("/admin/pimpinan")) router.replace("/admin/pimpinan");
+  }, [peran, pathname, router]);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   // Close drawer on route change
@@ -80,7 +96,7 @@ export function AdminShell({ children, userName, userEmail }: AdminShellProps) {
   }, [drawerOpen]);
 
   const isActive = (href: string) => {
-    if (href === "/admin") return pathname === "/admin";
+    if (href === "/admin" || href === "/admin/pimpinan") return pathname === href;
     return pathname.startsWith(href);
   };
 
@@ -89,10 +105,10 @@ export function AdminShell({ children, userName, userEmail }: AdminShellProps) {
       {/* Desktop Sidebar — hidden on mobile */}
       <aside className="w-64 bg-slate-900 text-slate-300 hidden md:flex flex-col sticky top-0 h-screen">
         <div className="h-16 flex items-center px-6 border-b border-slate-800 bg-slate-900">
-          <h1 className="text-xl font-bold text-white tracking-tight">Admin Console</h1>
+          <h1 className="text-xl font-bold text-white tracking-tight">{peran === "pimpinan" ? "Panel Pimpinan" : "Admin Console"}</h1>
         </div>
         <nav className="flex-1 px-4 py-6 space-y-1 overflow-y-auto">
-          {navItems.map((item) => {
+          {menu.map((item) => {
             const active = isActive(item.href);
             return (
               <Link
@@ -160,7 +176,7 @@ export function AdminShell({ children, userName, userEmail }: AdminShellProps) {
           </button>
         </div>
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-          {navItems.map((item) => {
+          {menu.map((item) => {
             const active = isActive(item.href);
             return (
               <Link
@@ -234,7 +250,10 @@ export function AdminShell({ children, userName, userEmail }: AdminShellProps) {
           </div>
         </header>
         <main className="flex-1 p-3 sm:p-4 md:p-6 lg:p-10 bg-slate-50 min-h-0">
-          <div className="max-w-7xl mx-auto h-full">{children}</div>
+          <div className="max-w-7xl mx-auto h-full">
+            {peran === "admin" && pathname === "/admin" && <CatatanPimpinanPanel />}
+            {children}
+          </div>
         </main>
       </div>
     </div>

@@ -16,6 +16,7 @@ import {
   ExternalLink,
   Loader2
 } from "lucide-react";
+import { hariKerjaSejak, lewatBatas } from "@/lib/hari-kerja";
 
 const months = [
   { value: "1", label: "Januari" },
@@ -34,6 +35,9 @@ const months = [
 
 interface InformationRequest {
   id: string; // UUID v4
+  kode?: string | null;
+  kode_permohonan?: string | null;
+  response_file_url?: string | null;
   request_type: "information" | "objection";
   name: string;
   email: string;
@@ -204,6 +208,29 @@ export default function InformationServicesAdmin() {
   }
 
 
+  // Petugas mengunggah berkas jawaban; pemohon mengunduhnya melalui menu Cek Status.
+  async function uploadJawaban(id: string, file: File) {
+    setIsSaving(true);
+    try {
+      const fd = new FormData();
+      fd.append("id", id);
+      fd.append("file", file);
+      const res = await fetch("/api/admin/information-requests/jawaban", { method: "POST", body: fd });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success) {
+        setNotice({ type: "success", message: "Berkas jawaban berhasil diunggah." });
+        setSelectedRequest((prev) => (prev && prev.id === id ? { ...prev, response_file_url: data.url } : prev));
+        loadData();
+      } else {
+        setNotice({ type: "error", message: data?.error || "Berkas jawaban gagal diunggah." });
+      }
+    } catch {
+      setNotice({ type: "error", message: "Terjadi kesalahan koneksi saat mengunggah berkas jawaban." });
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
   return (
     <div className="space-y-8">
       {/* Header */}
@@ -345,9 +372,18 @@ export default function InformationServicesAdmin() {
                 </tr>
               ) : (
                 filteredRequests.map((r) => (
-                  <tr key={r.id} className="hover:bg-gray-50/50">
+                  <tr
+                    key={r.id}
+                    className={lewatBatas(r.submitted_on, r.status) ? "bg-red-50 hover:bg-red-100/70" : "hover:bg-gray-50/50"}
+                  >
                     <td className="p-4 whitespace-nowrap text-xs text-gray-500">
-                      {r.submitted_on}
+                      <div className="font-semibold text-gray-900">{r.kode || "-"}</div>
+                      <div>{r.submitted_on}</div>
+                      {lewatBatas(r.submitted_on, r.status) && (
+                        <span className="mt-1 inline-block rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                          Lewat 10 hari kerja ({hariKerjaSejak(r.submitted_on)} hari)
+                        </span>
+                      )}
                     </td>
                     <td className="p-4">
                       <div className="font-semibold text-gray-900">{r.name}</div>
@@ -456,7 +492,7 @@ export default function InformationServicesAdmin() {
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
             <div className="flex items-center justify-between border-b border-gray-200 pb-4">
               <h3 className="text-lg font-bold text-gray-900">
-                Detail Permohonan #{selectedRequest.id.slice(0, 8)}
+                Detail Permohonan {selectedRequest.kode || `#${selectedRequest.id.slice(0, 8)}`}
               </h3>
               <button
                 onClick={() => setSelectedRequest(null)}
@@ -503,6 +539,13 @@ export default function InformationServicesAdmin() {
                 <div>
                   <span className="text-xs text-gray-500 font-semibold block">Instansi / Organisasi</span>
                   <p className="mt-0.5 text-xs text-gray-800">{selectedRequest.institution}</p>
+                </div>
+              )}
+
+              {selectedRequest.kode_permohonan && (
+                <div>
+                  <span className="text-xs text-gray-500 font-semibold block">Kode Permohonan yang Diajukan Keberatan</span>
+                  <p className="mt-0.5 text-xs font-semibold text-gray-800">{selectedRequest.kode_permohonan}</p>
                 </div>
               )}
 
@@ -553,6 +596,36 @@ export default function InformationServicesAdmin() {
                     Lihat Berkas Pendukung
                   </a>
                 )}
+                {selectedRequest.response_file_url && (
+                  <a
+                    href={selectedRequest.response_file_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 hover:underline"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    Lihat Berkas Jawaban
+                  </a>
+                )}
+              </div>
+
+              <div className="rounded-lg border border-gray-200 p-3">
+                <span className="text-xs text-gray-500 font-semibold block">Balasan untuk Pemohon (tampil di Cek Status)</span>
+                <p className="mt-1 whitespace-pre-wrap text-xs text-gray-800">{selectedRequest.admin_note || "Belum ada balasan. Isi lewat tombol Edit."}</p>
+                <label className="mt-3 block text-xs font-semibold text-gray-700">
+                  Unggah Berkas Jawaban (PDF/JPG/PNG, maks. 20 MB)
+                  <input
+                    type="file"
+                    accept="image/*,.pdf"
+                    disabled={isSaving}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) uploadJawaban(selectedRequest.id, file);
+                      e.target.value = "";
+                    }}
+                    className="mt-1 block w-full text-xs text-gray-600 file:mr-3 file:rounded file:border-0 file:bg-blue-600 file:px-3 file:py-1.5 file:text-white"
+                  />
+                </label>
               </div>
             </div>
 
@@ -646,7 +719,7 @@ export default function InformationServicesAdmin() {
             )}
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block text-xs font-semibold uppercase tracking-wider text-gray-700">Tanggal Pengajuan<input name="submitted_on" type="date" required defaultValue={editingRequest.submitted_on} className="mt-1 w-full rounded-lg border border-gray-300 p-2.5 text-sm outline-none focus:border-blue-500" /></label>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-gray-700">Catatan Admin<textarea name="admin_note" rows={1} defaultValue={editingRequest.admin_note || ""} className="mt-1 w-full rounded-lg border border-gray-300 p-2.5 text-sm outline-none focus:border-blue-500" /></label>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-gray-700">Balasan untuk Pemohon (tampil di Cek Status)<textarea name="admin_note" rows={3} defaultValue={editingRequest.admin_note || ""} className="mt-1 w-full rounded-lg border border-gray-300 p-2.5 text-sm outline-none focus:border-blue-500" /></label>
             </div>
             <div className="flex justify-end gap-3 border-t border-gray-200 pt-4">
               <button type="button" onClick={() => setEditingRequest(null)} className="rounded-lg border border-gray-300 px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50">Batal</button>

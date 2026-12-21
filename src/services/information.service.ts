@@ -3,7 +3,28 @@ import { informationRequests, publicDocuments } from "@/db/schema";
 import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { decodeText } from "@/lib/sanitize";
 
-export type RequestInput = Omit<typeof informationRequests.$inferInsert, "id" | "created_at" | "updated_at" | "status">;
+export type RequestInput = Omit<typeof informationRequests.$inferInsert, "id" | "kode" | "created_at" | "updated_at" | "status">;
+
+// Kode permohonan: PI untuk permohonan informasi, KB untuk keberatan informasi,
+// lalu tahun dan nomor urut 4 digit, misalnya PI-2026-0001.
+async function nextRequestCode(requestType: string): Promise<string> {
+  const prefix = requestType === "objection" ? "KB" : "PI";
+  const year = new Date(Date.now() + 8 * 60 * 60 * 1000).getUTCFullYear(); // tahun WITA
+  const pattern = `${prefix}-${year}-%`;
+  const [last] = await db
+    .select({ kode: informationRequests.kode })
+    .from(informationRequests)
+    .where(sql`${informationRequests.kode} LIKE ${pattern}`)
+    .orderBy(desc(informationRequests.kode))
+    .limit(1);
+  const lastNumber = last?.kode ? Number(last.kode.split("-")[2]) || 0 : 0;
+  return `${prefix}-${year}-${String(lastNumber + 1).padStart(4, "0")}`;
+}
+
+function isDuplicateError(e: unknown) {
+  const err = e as { code?: string; cause?: { code?: string } };
+  return err?.code === "ER_DUP_ENTRY" || err?.cause?.code === "ER_DUP_ENTRY";
+}
 // Tanggal masuk (created_at) disamakan dengan tanggal pengajuan (submitted_on).
 // Jika tanggal pengajuan adalah hari ini, jam masuk yang sebenarnya tetap dipakai;
 // jika tanggal pengajuan sebelumnya (misalnya data tahun 2025), tanggal masuk mengikuti tanggal tersebut.
@@ -17,9 +38,52 @@ function entryDateFor(submittedOn?: string | null): Date | undefined {
 }
 export async function createInformationRequest(data: RequestInput) {
   const created_at = entryDateFor(data.submitted_on);
-  const [row] = await db.insert(informationRequests).values(created_at ? { ...data, created_at } : data).$returningId();
-  return row;
+  // Jika dua permohonan masuk bersamaan dan mendapat nomor yang sama, nomor diambil ulang (maksimal 5 kali).
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const kode = await nextRequestCode(data.request_type);
+    try {
+      const [row] = await db
+        .insert(informationRequests)
+        .values({ ...data, kode, ...(created_at ? { created_at } : {}) })
+        .$returningId();
+      return { ...row, kode };
+    } catch (e) {
+      if (!isDuplicateError(e)) throw e;
+    }
+  }
+  throw new Error("Gagal membuat kode permohonan.");
 }
+// Mencari permohonan/keberatan berdasarkan kode dan email pemohon (dipakai Cek Status, bukti, dan keberatan).
+export async function findRequestByKodeEmail(kode: string, email: string) {
+  const [row] = await db
+    .select()
+    .from(informationRequests)
+    .where(and(eq(informationRequests.kode, kode.toUpperCase()), sql`LOWER(${informationRequests.email}) = ${email.toLowerCase()}`))
+    .limit(1);
+  if (!row) return null;
+  const decoded: Record<string, unknown> = { ...row };
+  for (const field of REQUEST_TEXT_FIELDS) decoded[field] = decodeText(row[field]);
+  return decoded as typeof row;
+}
+
+// Daftar kode milik satu email (untuk fitur Lupa Kode yang dikirim ke email tersebut).
+export async function listKodeByEmail(email: string) {
+  return db
+    .select({
+      kode: informationRequests.kode,
+      request_type: informationRequests.request_type,
+      submitted_on: informationRequests.submitted_on,
+    })
+    .from(informationRequests)
+    .where(sql`LOWER(${informationRequests.email}) = ${email.toLowerCase()}`)
+    .orderBy(desc(informationRequests.created_at))
+    .limit(20);
+}
+
+export async function setResponseFile(id: string, url: string) {
+  await db.update(informationRequests).set({ response_file_url: url, updated_at: new Date() }).where(eq(informationRequests.id, id));
+}
+
 export async function requestStats(year?: string, month?: string) {
   const conditions = [eq(informationRequests.request_type, "information")];
   if (year && !isNaN(Number(year))) {

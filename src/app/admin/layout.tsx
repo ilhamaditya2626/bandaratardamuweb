@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { Inter } from "next/font/google";
 import { AdminShell } from "./_components/admin-shell";
+import { getPeranAkun } from "@/lib/role-access";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -27,11 +28,15 @@ export default async function AdminLayout({
         redirect("/login");
     }
 
+    // Role menentukan menu yang tampil: pimpinan hanya melihat dashboard dan laporan.
+    const peran = await getPeranAkun(session.user.id).catch(() => "admin" as const);
+
     return (
         <div className={inter.className}>
             <AdminShell
                 userName={session.user.name}
                 userEmail={session.user.email}
+                peran={peran}
             >
                 {children}
             </AdminShell>

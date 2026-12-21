@@ -1,7 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createFeedback } from "@/services/feedback.service";
+import { createFeedback, listPublicFeedback } from "@/services/feedback.service";
 import { InputValidationError, cleanField, cleanName } from "@/lib/sanitize";
 import { RateLimitError, checkFeedbackLimit, clientIp, recordFeedback } from "@/lib/rate-limit";
+
+// Daftar kritik dan saran untuk halaman publik, supaya transparan seperti ulasan.
+export async function GET() {
+  try {
+    return NextResponse.json({ success: true, data: await listPublicFeedback() });
+  } catch (error) {
+    console.error("GET /api/feedback error:", error);
+    return NextResponse.json({ success: false, data: [] }, { status: 500 });
+  }
+}
 
 export async function POST(request: NextRequest) {
   try {

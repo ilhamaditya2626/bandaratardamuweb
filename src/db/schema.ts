@@ -331,6 +331,8 @@ export const publicDocuments = mysqlTable("public_documents", {
 export const informationRequests = mysqlTable("information_requests", {
   // ID acak UUID v4 agar data pemohon tidak dapat ditebak dengan mencoba ID 1, ID 2, dan seterusnya.
   id: uuidPk(),
+  // Kode permohonan untuk pemohon (contoh: PI-2026-0001 atau KB-2026-0001), dipakai untuk cek status.
+  kode: varchar("kode", { length: 20 }).unique(),
   request_type: varchar("request_type", { length: 20 }).notNull(),
   email: varchar("email", { length: 255 }).notNull(),
   name: varchar("name", { length: 150 }).notNull(),
@@ -344,6 +346,10 @@ export const informationRequests = mysqlTable("information_requests", {
   information_detail: text("information_detail"),
   purpose: text("purpose"),
   supporting_file_url: text("supporting_file_url"),
+  // Keberatan wajib merujuk kode permohonan yang pernah diajukan (contoh: PI-2026-0001).
+  kode_permohonan: varchar("kode_permohonan", { length: 20 }),
+  // Berkas jawaban dari petugas PPID yang dapat diunduh pemohon melalui menu Cek Status.
+  response_file_url: text("response_file_url"),
   objection_reason: varchar("objection_reason", { length: 255 }),
   objection_reason_other: text("objection_reason_other"),
   case_position: text("case_position"),
@@ -353,4 +359,16 @@ export const informationRequests = mysqlTable("information_requests", {
   ditangani_oleh: uuidFk("ditangani_oleh").references(() => pegawai.id),
   created_at: timestamp("created_at").defaultNow().notNull(),
   updated_at: timestamp("updated_at").defaultNow().notNull(),
+});
+
+// ─── CATATAN KINERJA (dari Pimpinan) ─────────────────────────
+// Catatan pimpinan atas laporan kinerja pengelola. Tampil di halaman admin,
+// tidak ditampilkan di halaman publik.
+export const catatanKinerja = mysqlTable("catatan_kinerja", {
+  id: uuidPk(),
+  user_id: varchar("user_id", { length: 36 }).notNull().references(() => user.id),
+  jenis_laporan: varchar("jenis_laporan", { length: 50 }).notNull(),
+  periode: varchar("periode", { length: 20 }).notNull(),
+  isi: text("isi").notNull(),
+  created_at: timestamp("created_at").defaultNow().notNull(),
 });

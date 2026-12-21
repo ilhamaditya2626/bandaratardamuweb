@@ -3,6 +3,8 @@ import path from "path";
 import { PDFDocument } from "pdf-lib";
 import { AllowedFileType, FILE_EXTENSIONS, FileSignatureError, findDangerousPdfContent, verifyUpload } from "./file-signature";
 import { isDriveConfigured, uploadToDrive } from "./google-drive";
+import { encryptFile } from "./file-crypto";
+import { watermarkImage, watermarkPdf } from "./watermark";
 
 const MAX_DOCUMENT_SIZE = 20 * 1024 * 1024;
 export class DocumentUploadError extends Error {}
@@ -52,7 +54,8 @@ async function reencodeImage(buffer: Buffer): Promise<Buffer | null> {
 export async function saveUploadedDocument(
   file: File,
   folder: "documents" | "ppid",
-  accessType: "umum" | "rahasia" = "umum"
+  accessType: "umum" | "rahasia" = "umum",
+  options: { watermark?: boolean } = {}
 ) {
   if (file.size > MAX_DOCUMENT_SIZE) throw new DocumentUploadError("Ukuran file maksimal 20 MB.");
 
@@ -93,6 +96,17 @@ export async function saveUploadedDocument(
     }
   }
 
+  // Berkas identitas pemohon diberi watermark agar tidak dapat dipakai untuk keperluan lain.
+  if (folder === "ppid" && options.watermark) {
+    try {
+      buffer = detectedType === "application/pdf" ? await watermarkPdf(buffer) : await watermarkImage(buffer);
+      if (detectedType !== "application/pdf") detectedType = "image/webp";
+    } catch (error) {
+      console.error("Gagal memberi watermark pada berkas identitas:", error);
+      throw new DocumentUploadError("Berkas identitas tidak dapat diproses. Unggah ulang foto atau PDF yang jelas.");
+    }
+  }
+
   // Ekstensi diambil dari hasil pemeriksaan isi berkas, bukan dari nama berkas asli.
   const ext = FILE_EXTENSIONS[detectedType];
   const base = file.name.split(".")[0].replace(/[^a-zA-Z0-9-_]/g, "_").slice(0, 80) || "file";
@@ -103,7 +117,8 @@ export async function saveUploadedDocument(
   // bukan di server. Website hanya meneruskan berkas kepada admin yang sudah login.
   if (folder === "ppid" && isDriveConfigured()) {
     try {
-      const driveFileId = await uploadToDrive(buffer, fileName, detectedType, "ppid");
+      // Berkas dienkripsi (AES-256) sebelum dikirim, sehingga isi berkas di Google Drive tidak dapat dibaca langsung.
+      const driveFileId = await uploadToDrive(encryptFile(buffer), `${fileName}.enc`, "application/octet-stream", "ppid");
       return `/api/admin/drive-file/${driveFileId}`;
     } catch (error) {
       // Termasuk gangguan koneksi ke Google; pemohon mendapat pesan yang jelas, bukan galat server.

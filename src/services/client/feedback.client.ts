@@ -27,6 +27,9 @@ export const FeedbackClientService = {
   markHandled: (id: string) =>
     ApiClient.post<{ success: boolean; data: FeedbackSubmission }>('/admin/feedback', { id }),
 
+  setVisibility: (id: string, hide: boolean) =>
+    ApiClient.post<{ success: boolean }>("/admin/feedback", { id, action: hide ? "hide" : "unhide" }),
+
   deleteFeedback: (id: string) =>
     ApiClient.post<{ success: boolean; data: { id: string } }>("/admin/feedback/delete", { id }),
 };

@@ -1,14 +1,70 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
+import { PILIHAN_INFORMASI, PILIHAN_PEKERJAAN } from "@/lib/ppid-options";
 
+// Keterangan di bawah setiap kolom memberi tahu isian yang diterima sebelum pengguna mengisi.
 const base = [
-  { name: "email", label: "Email", type: "email" },
-  { name: "name", label: "Nama Lengkap", digits: "name" as const },
-  { name: "phone", label: "No. Telepon / WhatsApp", type: "tel", digits: "phone" as const },
-  { name: "address", label: "Alamat Lengkap", area: true },
-  { name: "occupation", label: "Pekerjaan" },
+  { name: "email", label: "Email", type: "email", hint: "Gunakan email aktif. Kode permohonan dikirim ke email ini." },
+  { name: "name", label: "Nama Lengkap", digits: "name" as const, hint: "Hanya huruf, sesuai nama pada kartu identitas." },
+  { name: "phone", label: "No. Telepon / WhatsApp", type: "tel", digits: "phone" as const, hint: "Hanya angka, 10–15 digit." },
+  { name: "address", label: "Alamat Lengkap", area: true, hint: "Tulis alamat lengkap sesuai kartu identitas." },
 ];
+
+const PETUNJUK_IDENTITAS: Record<string, string> = {
+  KTP: "Hanya angka, 16 digit NIK.",
+  NPWP: "Hanya angka, 15 atau 16 digit.",
+  SIM: "Hanya angka, 12–14 digit.",
+  Paspor: "Huruf dan angka, maksimal 9 karakter.",
+};
+
+const selectCls =
+  "mt-2 w-full rounded-xl border border-white/10 bg-[#111928] px-4 py-3 text-sm text-white focus:border-[#facc15] outline-none";
+const inputCls =
+  "mt-2 w-full rounded-xl border border-white/10 bg-white/[.04] px-4 py-3 text-sm text-white outline-none placeholder:text-gray-600 focus:border-[#facc15] transition";
+
+function Hint({ text }: { text: string }) {
+  return <span className="mt-1.5 block text-xs font-normal leading-relaxed text-gray-400">{text}</span>;
+}
+
+// Combo: pilihan tetap, dan kolom ketik muncul bila memilih "Lainnya".
+function ComboField({
+  name,
+  label,
+  options,
+  otherName,
+  otherLabel,
+  hint,
+}: {
+  name: string;
+  label: string;
+  options: readonly string[];
+  otherName?: string;
+  otherLabel?: string;
+  hint?: string;
+}) {
+  const [value, setValue] = useState("");
+  return (
+    <label className="block text-sm font-semibold text-gray-200">
+      {label}
+      <span className="text-red-400"> *</span>
+      <select name={name} required value={value} onChange={(e) => setValue(e.target.value)} className={selectCls}>
+        <option value="" disabled>
+          Pilih salah satu
+        </option>
+        {options.map((o) => (
+          <option key={o} value={o}>
+            {o}
+          </option>
+        ))}
+      </select>
+      {hint && <Hint text={hint} />}
+      {otherName && value === "Lainnya" && (
+        <input name={otherName} required maxLength={150} placeholder={otherLabel} className={inputCls} />
+      )}
+    </label>
+  );
+}
 
 const reasons = [
   "Permohonan informasi ditolak",
@@ -47,6 +103,7 @@ function Field({
   digits,
   maxLength,
   placeholder,
+  hint,
 }: {
   name: string;
   label: string;
@@ -56,6 +113,7 @@ function Field({
   digits?: "phone" | "number" | "alnum" | "name";
   maxLength?: number;
   placeholder?: string;
+  hint?: string;
 }) {
   const [warning, setWarning] = useState(false);
   const cls =
@@ -65,7 +123,7 @@ function Field({
       {label}
       {required && <span className="text-red-400"> *</span>}
       {area ? (
-        <textarea name={name} required={required} rows={4} className={cls} />
+        <textarea name={name} required={required} rows={4} className={cls} placeholder={placeholder} />
       ) : (
         <input
           name={name}
@@ -90,6 +148,7 @@ function Field({
           }
         />
       )}
+      {hint && <Hint text={hint} />}
       {digits && warning && (
         <span role="alert" className="mt-1 block text-xs font-medium text-red-400">
           {FILTER_WARNING[digits]}
@@ -111,6 +170,9 @@ export function PpidForms({ defaultKind, onClose }: PpidFormsProps = {}) {
     defaultKind || "information"
   );
   const [message, setMessage] = useState("");
+  const [kode, setKode] = useState("");
+  const [emailPemohon, setEmailPemohon] = useState("");
+  const [copied, setCopied] = useState(false);
   const [identityType, setIdentityType] = useState("KTP");
   const [sending, setSending] = useState(false);
   const formRef = useRef<HTMLDivElement>(null);
@@ -124,8 +186,11 @@ export function PpidForms({ defaultKind, onClose }: PpidFormsProps = {}) {
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
+    const emailDiisi = String(new FormData(form).get("email") || "");
     setSending(true);
     setMessage("");
+    setKode("");
+    setCopied(false);
     try {
       const res = await fetch("/api/information-requests", {
         method: "POST",
@@ -136,7 +201,7 @@ export function PpidForms({ defaultKind, onClose }: PpidFormsProps = {}) {
       // (mis. 503), bukan JSON. Jangan biarkan `res.json()` menyamarkan pesan
       // sebenarnya sebagai "Unexpected token <".
       const responseText = await res.text();
-      let json: { message?: string; error?: string } | null = null;
+      let json: { message?: string; error?: string; kode?: string } | null = null;
       try {
         json = responseText ? JSON.parse(responseText) : null;
       } catch {
@@ -154,6 +219,8 @@ export function PpidForms({ defaultKind, onClose }: PpidFormsProps = {}) {
       }
 
       setMessage(json?.message || "Permohonan berhasil dikirim ke PPID.");
+      setKode(json?.kode || "");
+      setEmailPemohon(emailDiisi);
       if (res.ok) {
         form.reset();
         setIdentityType("KTP");
@@ -250,10 +317,43 @@ export function PpidForms({ defaultKind, onClose }: PpidFormsProps = {}) {
           </label>
         </div>
 
+        <div className="mb-6 flex items-start gap-3 rounded-2xl border border-[#facc15]/30 bg-[#facc15]/10 p-4 text-sm text-gray-200">
+          <i className="fa-solid fa-clock mt-0.5 text-[#facc15]" />
+          <span>
+            {kind === "information" ? "Permohonan" : "Keberatan"} diproses{" "}
+            <strong className="text-[#facc15]">paling lambat 10 hari kerja</strong> sejak diterima. Setelah formulir
+            dikirim, Anda mendapat kode untuk mengecek status melalui menu{" "}
+            <a href="/cek-status" className="font-semibold text-[#facc15] underline">
+              Cek Status
+            </a>
+            .
+          </span>
+        </div>
+
+        {kind === "objection" && (
+          <div className="mb-5">
+            <Field
+              name="kode_permohonan"
+              label="Kode Permohonan yang Diajukan Keberatan"
+              maxLength={12}
+              placeholder="Contoh: PI-2026-0001"
+              hint="Keberatan hanya dapat diajukan atas permohonan yang pernah Anda kirim. Lihat kode di email permohonan Anda, dan isi email yang sama dengan email saat permohonan."
+            />
+          </div>
+        )}
+
         <div className="grid gap-5 md:grid-cols-2">
           {base.map((x) => (
             <Field key={x.name} {...x} />
           ))}
+          <ComboField
+            name="occupation"
+            label="Pekerjaan"
+            options={PILIHAN_PEKERJAAN}
+            otherName="occupation_other"
+            otherLabel="Tulis pekerjaan Anda"
+            hint="Pilih dari daftar. Jika tidak ada, pilih Lainnya lalu tulis pekerjaan Anda."
+          />
           <label className="block text-sm font-semibold text-gray-200">
             Jenis Identitas <span className="text-red-400">*</span>
             <select
@@ -275,6 +375,7 @@ export function PpidForms({ defaultKind, onClose }: PpidFormsProps = {}) {
             label="Nomor Identitas (NPWP/KTP/SIM/Paspor)"
             digits={identityType === "Paspor" ? "alnum" : "number"}
             maxLength={({ KTP: 16, NPWP: 16, SIM: 14, Paspor: 9 } as Record<string, number>)[identityType]}
+            hint={PETUNJUK_IDENTITAS[identityType]}
             placeholder={({ KTP: "16 digit NIK", NPWP: "15 atau 16 digit angka", SIM: "12–14 digit angka", Paspor: "Contoh: A1234567" } as Record<string, string>)[identityType]}
           />
           <label className="block text-sm font-semibold text-gray-200">
@@ -286,25 +387,36 @@ export function PpidForms({ defaultKind, onClose }: PpidFormsProps = {}) {
               accept="image/*,.pdf"
               className="mt-2 block w-full text-sm text-gray-400 file:mr-4 file:rounded-lg file:border-0 file:bg-[#facc15] file:px-4 file:py-2 file:font-bold file:text-[#111928]"
             />
+            <Hint text="Format PDF, JPG, PNG, atau WebP, maksimal 20 MB. Berkas otomatis diberi tanda air dan dienkripsi." />
           </label>
           <Field
             name="institution"
             label="Asal Instansi / Lembaga (isi '-' jika pribadi)"
             required={false}
+            hint="Boleh dikosongkan atau isi '-' jika mengajukan secara pribadi."
           />
         </div>
 
         {kind === "information" ? (
           <div className="mt-5 grid gap-5 border-t border-white/10 pt-5">
+            <ComboField
+              name="information_category"
+              label="Rincian Informasi yang Dibutuhkan"
+              options={PILIHAN_INFORMASI}
+              hint="Pilih jenis informasi yang tersedia di sistem. Jika tidak ada, pilih Lainnya."
+            />
             <Field
               name="information_detail"
-              label="Rincian Informasi yang Dibutuhkan"
+              label="Keterangan Rincian Informasi"
               area
+              placeholder="Contoh: jadwal penerbangan bulan Juni 2026"
+              hint="Jelaskan data yang diminta secara singkat, misalnya periode atau bagian data yang dibutuhkan."
             />
             <Field
               name="purpose"
               label="Tujuan Penggunaan Informasi"
               area
+              hint="Contoh: bahan penelitian skripsi, bahan pemberitaan, atau keperluan pribadi."
             />
             <label className="text-sm font-semibold text-gray-200">
               Dokumen Pendukung Tambahan (Opsional)
@@ -314,6 +426,7 @@ export function PpidForms({ defaultKind, onClose }: PpidFormsProps = {}) {
                 accept="image/*,.pdf"
                 className="mt-2 block w-full text-sm text-gray-400 file:mr-4 file:rounded-lg file:border-0 file:bg-white/10 file:px-4 file:py-2 file:font-semibold file:text-white"
               />
+              <Hint text="Opsional. Format PDF, JPG, PNG, atau WebP, maksimal 20 MB." />
             </label>
           </div>
         ) : (
@@ -336,11 +449,13 @@ export function PpidForms({ defaultKind, onClose }: PpidFormsProps = {}) {
               name="objection_reason_other"
               label="Keterangan Alasan Lain (jika memilih 'Yang lain')"
               required={false}
+              hint="Diisi hanya jika memilih alasan 'Yang lain'."
             />
             <Field
               name="case_position"
               label="Kasus Posisi (Ringkasan persoalan / kronologi)"
               area
+              hint="Ceritakan singkat persoalannya dan kronologinya."
             />
           </div>
         )}
@@ -354,8 +469,19 @@ export function PpidForms({ defaultKind, onClose }: PpidFormsProps = {}) {
                 : "Tanggal Keberatan"
             }
             type="date"
+            hint="Pilih tanggal hari ini."
           />
         </div>
+
+        <label className="mt-6 flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[.03] p-4 text-sm text-gray-300">
+          <input name="consent" type="checkbox" required className="mt-1 h-4 w-4 shrink-0 accent-[#facc15]" />
+          <span>
+            Saya menyetujui bahwa data pribadi dan berkas identitas yang saya kirim hanya digunakan untuk memproses{" "}
+            {kind === "information" ? "permohonan" : "keberatan"} informasi ini. Berkas identitas diberi tanda air,
+            disimpan dalam bentuk terenkripsi, dan hanya dapat dibuka oleh petugas PPID UPBU Tardamu.
+            <span className="text-red-400"> *</span>
+          </span>
+        </label>
 
         {message && (
           <div
@@ -366,6 +492,41 @@ export function PpidForms({ defaultKind, onClose }: PpidFormsProps = {}) {
             }`}
           >
             {message}
+          </div>
+        )}
+
+        {kode && (
+          <div className="mt-4 rounded-2xl border border-[#facc15]/40 bg-[#facc15]/10 p-5 text-center">
+            <p className="text-sm text-gray-200">
+              Kode {kind === "information" ? "permohonan" : "keberatan"} Anda:
+            </p>
+            <p className="mt-2 text-3xl font-bold tracking-widest text-[#facc15]">{kode}</p>
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard?.writeText(kode).then(() => setCopied(true)).catch(() => setCopied(false));
+              }}
+              className="mt-3 rounded-xl border border-[#facc15]/50 px-4 py-2 text-sm font-semibold text-[#facc15] hover:bg-[#facc15]/10 transition"
+            >
+              <i className="fa-solid fa-copy mr-2" />
+              {copied ? "Kode disalin" : "Salin Kode"}
+            </button>
+            {emailPemohon && (
+              <a
+                href={`/api/information-requests/bukti?kode=${encodeURIComponent(kode)}&email=${encodeURIComponent(emailPemohon)}`}
+                className="mt-3 ml-2 inline-block rounded-xl border border-[#facc15]/50 px-4 py-2 text-sm font-semibold text-[#facc15] hover:bg-[#facc15]/10 transition"
+              >
+                <i className="fa-solid fa-file-arrow-down mr-2" />
+                Unduh Bukti
+              </a>
+            )}
+            <p className="mt-3 text-xs leading-relaxed text-gray-300">
+              Simpan kode ini untuk mengecek status di menu{" "}
+              <a href="/cek-status" className="font-semibold text-[#facc15] underline">
+                Cek Status
+              </a>
+              . Kode juga dikirim ke email yang Anda isi pada formulir.
+            </p>
           </div>
         )}
 

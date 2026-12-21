@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import { PageHero, serifStyle } from "../_components/info-page-shell";
 import { PpidForms, RequestStatistics } from "@/components/information/ppid-forms";
+import { PublicStatistics } from "@/components/information/public-statistics";
 
 type TabKey = "berkala" | "setiap-saat" | "serta-merta" | "dikecualikan";
 
@@ -1163,7 +1164,25 @@ export default function LayananInformasiPage() {
               </div>
             )}
 
+            <a
+              href="/cek-status"
+              className="group mx-auto mb-8 flex max-w-5xl items-center justify-between gap-6 rounded-[30px] border border-[#facc15]/30 bg-[#facc15]/10 p-6 transition-all duration-300 hover:border-[#facc15]/60 md:p-8"
+            >
+              <div className="flex items-center gap-4">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#facc15]/15 text-2xl text-[#facc15]">
+                  <i className="fa-solid fa-magnifying-glass" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-white md:text-xl">Cek Status Permohonan / Keberatan</h3>
+                  <p className="mt-1 text-sm text-gray-300">Masukkan kode dan email untuk melihat status serta balasan petugas.</p>
+                </div>
+              </div>
+              <i className="fa-solid fa-arrow-right shrink-0 text-[#facc15] transition group-hover:translate-x-1" />
+            </a>
+
             <RequestStatistics />
+
+            <PublicStatistics />
 
             <a
               href={publicInformationReportUrl}

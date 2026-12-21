@@ -43,3 +43,12 @@ export function useMarkFeedbackHandled(options?: {
     },
   });
 }
+
+export function useSetFeedbackVisibility(options?: { onError?: (error: Error) => void }) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, hide }: { id: string; hide: boolean }) => FeedbackClientService.setVisibility(id, hide),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-feedback"] }),
+    onError: (error: Error) => options?.onError?.(error),
+  });
+}

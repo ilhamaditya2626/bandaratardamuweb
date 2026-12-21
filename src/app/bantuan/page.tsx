@@ -2,6 +2,7 @@
 
 import FlightLayout from "../(flight)/layout";
 import { useEffect, useRef, useState } from "react";
+import { PublicFeedbackList } from "@/components/information/public-feedback";
 
 const faqs = [
   {
@@ -454,6 +455,8 @@ function BantuanContent() {
             </div>
           </div>
         </div>
+
+        <PublicFeedbackList />
 
         <div className="my-10">
           <div ref={reviewsRef}></div>

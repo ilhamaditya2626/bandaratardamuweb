@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { getPegawaiId } from "@/lib/admin-crud";
-import { deleteFeedback, getAllFeedback, markFeedbackHandled } from "@/services/feedback.service";
+import { deleteFeedback, getAllFeedback, markFeedbackHandled, setFeedbackVisibility } from "@/services/feedback.service";
 import { parseId } from "@/lib/id";
 
 async function verifyAdmin(request: NextRequest) {
@@ -48,7 +48,7 @@ export async function PUT(request: NextRequest) {
   }
 
   try {
-    let body: { id?: unknown } = {};
+    let body: { id?: unknown; action?: unknown } = {};
     try {
       body = await request.json();
     } catch {
@@ -61,6 +61,15 @@ export async function PUT(request: NextRequest) {
         { success: false, error: "ID kritik dan saran tidak valid" },
         { status: 400 },
       );
+    }
+
+    // Sembunyikan atau tampilkan kembali kiriman di halaman publik.
+    if (body.action === "hide" || body.action === "unhide") {
+      const changed = await setFeedbackVisibility(id, body.action === "hide");
+      if (!changed) {
+        return NextResponse.json({ success: false, error: "Kritik dan saran tidak ditemukan" }, { status: 404 });
+      }
+      return NextResponse.json({ success: true, data: changed });
     }
 
     const pegawaiId = await getPegawaiId(session.user.id);
