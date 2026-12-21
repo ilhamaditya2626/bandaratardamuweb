@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { findRequestByKodeEmail } from "@/services/information.service";
-import { FORMAT_KODE } from "@/lib/ppid-options";
+import { findEmailByKode, findRequestByKodeEmail } from "@/services/information.service";
+import { CONTOH_KODE, FORMAT_KODE } from "@/lib/ppid-options";
 import { clientIp } from "@/lib/rate-limit";
 import { batasiPercobaan } from "@/lib/simple-limit";
 import { BATAS_HARI_KERJA, hariKerjaSejak, sudahSelesai } from "@/lib/hari-kerja";
@@ -16,12 +16,19 @@ export async function POST(request: NextRequest) {
     const body = await request.json().catch(() => ({}));
     const kode = String(body.kode || "").trim().toUpperCase();
     const email = String(body.email || "").trim();
-    if (!FORMAT_KODE.test(kode) || !email) {
-      return NextResponse.json({ success: false, error: "Isi kode (contoh: PI-2026-0001) dan email dengan benar." }, { status: 400 });
+    if (!email) {
+      return NextResponse.json({ success: false, error: "Email wajib diisi." }, { status: 400 });
+    }
+    if (!FORMAT_KODE.test(kode)) {
+      return NextResponse.json({ success: false, error: `Format kode salah. Contoh: ${CONTOH_KODE}.` }, { status: 400 });
+    }
+    const pemilik = await findEmailByKode(kode);
+    if (!pemilik) {
+      return NextResponse.json({ success: false, error: "Kode tidak ditemukan." }, { status: 404 });
     }
     const row = await findRequestByKodeEmail(kode, email);
     if (!row) {
-      return NextResponse.json({ success: false, error: "Kode tidak ditemukan atau email tidak sesuai." }, { status: 404 });
+      return NextResponse.json({ success: false, error: "Email tidak sesuai dengan email saat mengajukan." }, { status: 404 });
     }
     const hariBerjalan = hariKerjaSejak(row.submitted_on);
     return NextResponse.json({

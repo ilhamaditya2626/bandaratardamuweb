@@ -335,8 +335,8 @@ export function PpidForms({ defaultKind, onClose }: PpidFormsProps = {}) {
             <Field
               name="kode_permohonan"
               label="Kode Permohonan yang Diajukan Keberatan"
-              maxLength={12}
-              placeholder="Contoh: PI-2026-0001"
+              maxLength={14}
+              placeholder="Contoh: PI-2026-K7M4QX"
               hint="Keberatan hanya dapat diajukan atas permohonan yang pernah Anda kirim. Lihat kode di email permohonan Anda, dan isi email yang sama dengan email saat permohonan."
             />
           </div>

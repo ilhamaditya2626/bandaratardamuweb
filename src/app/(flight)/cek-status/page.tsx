@@ -93,9 +93,9 @@ export default function CekStatusPage() {
           <input
             required
             value={kode}
-            maxLength={12}
+            maxLength={14}
             onChange={(e) => setKode(e.target.value.toUpperCase())}
-            placeholder="Contoh: PI-2026-0001"
+            placeholder="Contoh: PI-2026-K7M4QX"
             className={inputCls}
           />
           <span className="mt-1.5 block text-xs font-normal text-gray-400">Kode ada di halaman sukses, bukti permohonan, dan email Anda.</span>

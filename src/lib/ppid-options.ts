@@ -26,4 +26,8 @@ export const PILIHAN_INFORMASI = [
   "Lainnya",
 ] as const;
 
-export const FORMAT_KODE = /^(PI|KB)-\d{4}-\d{4}$/;
+// Kode permohonan: PI (permohonan) atau KB (keberatan), tahun, lalu 6 karakter acak, misalnya PI-2026-K7M4QX.
+// Huruf dan angka yang mirip (O, 0, I, 1) tidak dipakai agar tidak salah ketik.
+export const KARAKTER_KODE = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+export const FORMAT_KODE = /^(PI|KB)-\d{4}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
+export const CONTOH_KODE = "PI-2026-K7M4QX";

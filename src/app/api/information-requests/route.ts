@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createInformationRequest, findRequestByKodeEmail, requestStats } from "@/services/information.service";
-import { FORMAT_KODE, PILIHAN_INFORMASI, PILIHAN_PEKERJAAN } from "@/lib/ppid-options";
+import { createInformationRequest, findEmailByKode, requestStats } from "@/services/information.service";
+import { CONTOH_KODE, FORMAT_KODE, PILIHAN_INFORMASI, PILIHAN_PEKERJAAN } from "@/lib/ppid-options";
 import { saveUploadedDocument, DocumentUploadError } from "@/lib/document-upload";
 import { notifyNewInformationRequest } from "@/lib/telegram";
 import { sendRequestCodeEmail } from "@/lib/email";
@@ -70,9 +70,15 @@ export async function POST(request: NextRequest) {
     let kode_permohonan: string | null = null;
     if (request_type === "objection") {
       const kode = String(form.get("kode_permohonan") || "").trim().toUpperCase();
-      const permohonan = FORMAT_KODE.test(kode) && kode.startsWith("PI-") ? await findRequestByKodeEmail(kode, email) : null;
+      if (!FORMAT_KODE.test(kode) || !kode.startsWith("PI-")) {
+        throw new InputValidationError(`Format kode permohonan salah. Contoh: ${CONTOH_KODE}.`);
+      }
+      const permohonan = await findEmailByKode(kode);
       if (!permohonan || permohonan.request_type !== "information") {
-        throw new InputValidationError("Kode permohonan tidak ditemukan atau email tidak sesuai dengan email saat permohonan.");
+        throw new InputValidationError("Kode permohonan tidak ditemukan.");
+      }
+      if (String(permohonan.email || "").toLowerCase() !== email.toLowerCase()) {
+        throw new InputValidationError("Email tidak sesuai dengan email saat mengajukan permohonan.");
       }
       kode_permohonan = kode;
     }

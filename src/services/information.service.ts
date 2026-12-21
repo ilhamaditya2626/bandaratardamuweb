@@ -2,23 +2,20 @@ import { db } from "@/db";
 import { informationRequests, publicDocuments } from "@/db/schema";
 import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { decodeText } from "@/lib/sanitize";
+import { randomInt } from "crypto";
+import { KARAKTER_KODE } from "@/lib/ppid-options";
 
 export type RequestInput = Omit<typeof informationRequests.$inferInsert, "id" | "kode" | "created_at" | "updated_at" | "status">;
 
 // Kode permohonan: PI untuk permohonan informasi, KB untuk keberatan informasi,
-// lalu tahun dan nomor urut 4 digit, misalnya PI-2026-0001.
+// lalu tahun dan 6 karakter acak, misalnya PI-2026-K7M4QX. Kode acak tidak dapat ditebak urutannya,
+// sehingga orang lain tidak dapat mencoba-coba kode milik pemohon lain.
 async function nextRequestCode(requestType: string): Promise<string> {
   const prefix = requestType === "objection" ? "KB" : "PI";
   const year = new Date(Date.now() + 8 * 60 * 60 * 1000).getUTCFullYear(); // tahun WITA
-  const pattern = `${prefix}-${year}-%`;
-  const [last] = await db
-    .select({ kode: informationRequests.kode })
-    .from(informationRequests)
-    .where(sql`${informationRequests.kode} LIKE ${pattern}`)
-    .orderBy(desc(informationRequests.kode))
-    .limit(1);
-  const lastNumber = last?.kode ? Number(last.kode.split("-")[2]) || 0 : 0;
-  return `${prefix}-${year}-${String(lastNumber + 1).padStart(4, "0")}`;
+  let acak = "";
+  for (let i = 0; i < 6; i++) acak += KARAKTER_KODE[randomInt(KARAKTER_KODE.length)];
+  return `${prefix}-${year}-${acak}`;
 }
 
 function isDuplicateError(e: unknown) {
@@ -38,7 +35,7 @@ function entryDateFor(submittedOn?: string | null): Date | undefined {
 }
 export async function createInformationRequest(data: RequestInput) {
   const created_at = entryDateFor(data.submitted_on);
-  // Jika dua permohonan masuk bersamaan dan mendapat nomor yang sama, nomor diambil ulang (maksimal 5 kali).
+  // Jika kode acak kebetulan sudah dipakai, kode dibuat ulang (maksimal 5 kali).
   for (let attempt = 0; attempt < 5; attempt++) {
     const kode = await nextRequestCode(data.request_type);
     try {
@@ -53,6 +50,17 @@ export async function createInformationRequest(data: RequestInput) {
   }
   throw new Error("Gagal membuat kode permohonan.");
 }
+// Mencari permohonan/keberatan berdasarkan kode saja, untuk membedakan pesan "kode tidak ditemukan"
+// dan "email tidak sesuai". Data pemohon tidak dikirim ke pengguna, hanya email yang dibandingkan.
+export async function findEmailByKode(kode: string) {
+  const [row] = await db
+    .select({ email: informationRequests.email, request_type: informationRequests.request_type })
+    .from(informationRequests)
+    .where(eq(informationRequests.kode, kode.toUpperCase()))
+    .limit(1);
+  return row || null;
+}
+
 // Mencari permohonan/keberatan berdasarkan kode dan email pemohon (dipakai Cek Status, bukti, dan keberatan).
 export async function findRequestByKodeEmail(kode: string, email: string) {
   const [row] = await db
