@@ -262,7 +262,21 @@ async function upsertPenumpang(conn: any, data: any): Promise<string | null> {
 }
 
 // ---------------------------------------------------------------------------
-// POST — tambah / timpa data (transaksi)
+// DELETE helper (dipanggil via POST { action: "delete", flightIds: [...] }
+// karena LiteSpeed pada server produksi menolak method HTTP DELETE/PUT).
+// ---------------------------------------------------------------------------
+async function hapusFlights(conn: any, flightIds: (string | number)[]): Promise<number> {
+  if (!flightIds.length) return 0;
+  const placeholders = flightIds.map(() => "?").join(",");
+  const [res]: any = await conn.query(
+    `DELETE FROM \`${TABEL_FLIGHTS}\` WHERE id IN (${placeholders})`,
+    flightIds
+  );
+  return Number(res?.affectedRows ?? 0);
+}
+
+// ---------------------------------------------------------------------------
+// POST — tambah / timpa data (transaksi), atau hapus jadwal (action: "delete")
 // ---------------------------------------------------------------------------
 export async function POST(request: Request) {
   if (!cekToken(request)) {
@@ -275,6 +289,47 @@ export async function POST(request: Request) {
   } catch {
     return Response.json({ pesan: "Body bukan JSON." }, { status: 400 });
   }
+
+  // Hapus jadwal penerbangan (mis. cancel flight dari bot Telegram/n8n)
+  // Mendukung ID berupa UUID string (produksi) maupun integer (skema lokal).
+  if (body?.action === "delete") {
+    const rawIds: unknown[] = Array.isArray(body?.flightIds)
+      ? body.flightIds
+      : body?.flightId != null
+        ? [body.flightId]
+        : [];
+    const flightIds = Array.from(
+      new Set(
+        rawIds
+          .map((v) => (typeof v === "number" ? String(v) : String(v ?? "").trim()))
+          .filter((s) => s.length > 0 && s.length <= 64)
+      )
+    );
+    if (!flightIds.length) {
+      return Response.json(
+        { pesan: "flightIds wajib berisi minimal 1 ID valid." },
+        { status: 400 }
+      );
+    }
+
+    const conn = await pool().getConnection();
+    try {
+      const deletedCount = await hapusFlights(conn, flightIds);
+      return Response.json({ ok: true, action: "delete", deletedCount, flightIds });
+    } catch (err: any) {
+      console.error("[api/penerbangan POST delete]", err);
+      return Response.json(
+        {
+          pesan: "Gagal menghapus jadwal penerbangan.",
+          kode: typeof err?.code === "string" ? err.code : "DATABASE_ERROR",
+        },
+        { status: 500 }
+      );
+    } finally {
+      conn.release();
+    }
+  }
+
   const penerbangan = body?.penerbangan ?? {};
   const penumpang = body?.penumpang ?? {};
 
