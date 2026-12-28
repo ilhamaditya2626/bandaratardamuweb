@@ -1,0 +1,456 @@
+{
+  "name": "Generate Laporan Gambar Telegram (UPBU Tardamu)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "### 1. Trigger & State Judul\nMenangkap perintah `/laporan` (opsional tanggal) lalu meminta user mengirim judul laporan sebelum lanjut query MySQL.",
+        "height": 280,
+        "width": 520,
+        "color": 4
+      },
+      "id": "sticky-1",
+      "name": "Note: Telegram Input",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Query MySQL & Render Gambar\nMengambil data `flights` dan `passenger_stats` (tanggal laporan + tahun lalu), menyusun HTML+SVG, merender ke PNG via Node.js renderer (`127.0.0.1:3100`), lalu mengirim foto ke Telegram.",
+        "height": 300,
+        "width": 1120,
+        "color": 5
+      },
+      "id": "sticky-2",
+      "name": "Note: Report Pipeline",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        520,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "node-telegram-trigger",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "tardamu-laporan-telegram-webhook",
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const input = $input.first()?.json || {};\nconst msg = input.message || input.edited_message;\n\nif (!msg || !msg.text || !msg.chat?.id) {\n  return [{ json: { action: 'ignore' } }];\n}\n\nconst chatId = String(msg.chat.id);\nconst text = String(msg.text).trim();\n\nconst staticData = $getWorkflowStaticData('global');\nstaticData.pendingReports = staticData.pendingReports || {};\n\n// Bersihkan sesi tunggu judul yang kedaluwarsa (> 30 menit)\nconst nowMs = Date.now();\nfor (const [k, v] of Object.entries(staticData.pendingReports)) {\n  if (!v || nowMs - (v.createdAt || 0) > 30 * 60 * 1000) {\n    delete staticData.pendingReports[k];\n  }\n}\n\nfunction getTodayWitaIso() {\n  const parts = new Intl.DateTimeFormat('en-CA', {\n    timeZone: 'Asia/Makassar',\n    year: 'numeric',\n    month: '2-digit',\n    day: '2-digit',\n  }).formatToParts(new Date());\n  const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));\n  return `${map.year}-${map.month}-${map.day}`;\n}\n\nfunction parseDateArg(raw) {\n  if (!raw) return null;\n  const s = raw.trim();\n  let m = s.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/);\n  if (m) {\n    return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;\n  }\n  m = s.match(/^(\\d{1,2})[-\\/](\\d{1,2})[-\\/](\\d{4})$/);\n  if (m) {\n    return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;\n  }\n  return null;\n}\n\nfunction shiftYear(isoDate, deltaYears) {\n  const [y, m, d] = isoDate.split('-').map(Number);\n  return `${y + deltaYears}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;\n}\n\nfunction formatTanggalIndo(isoDate) {\n  const bulan = [\n    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',\n    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',\n  ];\n  const [y, m, d] = isoDate.split('-').map(Number);\n  return `${d} ${bulan[m - 1]} ${y}`;\n}\n\n// 1. Perintah /batal\nif (/^\\/batal(?:@\\w+)?$/i.test(text)) {\n  if (staticData.pendingReports[chatId]) {\n    delete staticData.pendingReports[chatId];\n    return [{\n      json: {\n        action: 'reply_text',\n        chatId,\n        replyText: 'Pembuatan gambar laporan dibatalkan.',\n      },\n    }];\n  }\n  return [{ json: { action: 'ignore' } }];\n}\n\n// 2. Perintah /laporan [tanggal opsional] [| judul opsional]\nconst cmdMatch = text.match(/^\\/laporan(?:@\\w+)?(?:\\s+([\\s\\S]+))?$/i);\nif (cmdMatch) {\n  const rest = (cmdMatch[1] || '').trim();\n  let datePart = '';\n  let inlineTitle = '';\n\n  if (rest.includes('|')) {\n    const idx = rest.indexOf('|');\n    datePart = rest.slice(0, idx).trim();\n    inlineTitle = rest.slice(idx + 1).trim();\n  } else {\n    datePart = rest;\n  }\n\n  let reportDate = getTodayWitaIso();\n  if (datePart) {\n    const parsed = parseDateArg(datePart);\n    if (!parsed) {\n      return [{\n        json: {\n          action: 'reply_text',\n          chatId,\n          replyText:\n            'Format tanggal tidak valid.\\n' +\n            'Gunakan: <code>/laporan</code> (hari ini), <code>/laporan 2026-12-18</code>, atau <code>/laporan 18-12-2026</code>.',\n        },\n      }];\n    }\n    reportDate = parsed;\n  }\n\n  const prevDate = shiftYear(reportDate, -1);\n\n  if (inlineTitle) {\n    delete staticData.pendingReports[chatId];\n    return [{\n      json: {\n        action: 'generate',\n        chatId,\n        reportDate,\n        prevDate,\n        reportTitle: inlineTitle,\n      },\n    }];\n  }\n\n  staticData.pendingReports[chatId] = {\n    step: 'awaiting_title',\n    reportDate,\n    prevDate,\n    createdAt: nowMs,\n  };\n\n  return [{\n    json: {\n      action: 'reply_text',\n      chatId,\n      replyText:\n        `📊 <b>Laporan Tanggal ${formatTanggalIndo(reportDate)}</b>\\n\\n` +\n        `Silakan kirim <b>judul laporan</b> sekarang.\\n` +\n        `Contoh: <code>PERIODE NATAL 2026 DAN TAHUN BARU 2027</code>\\n\\n` +\n        `<i>Kirim /batal untuk membatalkan.</i>`,\n    },\n  }];\n}\n\n// 3. Menunggu balasan judul dari user (selain command '/')\nconst pending = staticData.pendingReports[chatId];\nif (pending && pending.step === 'awaiting_title' && !text.startsWith('/')) {\n  delete staticData.pendingReports[chatId];\n  return [{\n    json: {\n      action: 'generate',\n      chatId,\n      reportDate: pending.reportDate,\n      prevDate: pending.prevDate,\n      reportTitle: text,\n    },\n  }];\n}\n\nreturn [{ json: { action: 'ignore' } }];\n"
+      },
+      "id": "node-handle-state",
+      "name": "Handle Command & Title State",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "generate",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "generate"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "reply_text",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "reply_text"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "Ignore"
+        }
+      },
+      "id": "node-route-action",
+      "name": "Route Action",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT DATE_FORMAT(flight_date, '%Y-%m-%d') AS flight_date, type, COALESCE(flight_type, 'reguler') AS flight_type, origin, destination, flight_no, airline, notes FROM flights WHERE flight_date IN ($1, $2)",
+        "options": {
+          "queryReplacement": "={{ $('Handle Command & Title State').first().json.prevDate }},={{ $('Handle Command & Title State').first().json.reportDate }}"
+        }
+      },
+      "id": "node-query-flights",
+      "name": "Query Flights",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        740,
+        -120
+      ],
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "mySql": {
+          "id": "REPLACE_WITH_MYSQL_CREDENTIAL_ID",
+          "name": "MySQL Tardamu"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT DATE_FORMAT(date, '%Y-%m-%d') AS date, flight_type, city, airline, COALESCE(NULLIF(pax_adult + pax_child, 0), passenger_count, 0) AS pnp, COALESCE(cargo_kg, 0) AS cargo_kg FROM passenger_stats WHERE date IN ($1, $2)",
+        "options": {
+          "queryReplacement": "={{ $('Handle Command & Title State').first().json.prevDate }},={{ $('Handle Command & Title State').first().json.reportDate }}"
+        }
+      },
+      "id": "node-query-pax",
+      "name": "Query Passenger Stats",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        980,
+        -120
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "mySql": {
+          "id": "REPLACE_WITH_MYSQL_CREDENTIAL_ID",
+          "name": "MySQL Tardamu"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "function buildReportHtml({\n  reportDate,\n  prevDate,\n  reportTitle,\n  flightsRows = [],\n  paxRows = [],\n}) {\n  const BULAN_ID = [\n    \"Januari\", \"Februari\", \"Maret\", \"April\", \"Mei\", \"Juni\",\n    \"Juli\", \"Agustus\", \"September\", \"Oktober\", \"November\", \"Desember\",\n  ];\n\n  function escapeHtml(str) {\n    return String(str ?? \"\")\n      .replace(/&/g, \"&amp;\")\n      .replace(/</g, \"&lt;\")\n      .replace(/>/g, \"&gt;\")\n      .replace(/\"/g, \"&quot;\")\n      .replace(/'/g, \"&#39;\");\n  }\n\n  function formatIdNumber(n) {\n    return Math.round(Number(n) || 0).toLocaleString(\"id-ID\");\n  }\n\n  function parseIsoParts(iso) {\n    const [y, m, d] = String(iso).slice(0, 10).split(\"-\").map(Number);\n    return { y, m, d };\n  }\n\n  function formatDateUpper(iso) {\n    const { y, m, d } = parseIsoParts(iso);\n    return `${d} ${BULAN_ID[m - 1].toUpperCase()} ${y}`;\n  }\n\n  function formatDateTitle(iso) {\n    const { y, m, d } = parseIsoParts(iso);\n    return `${d} ${BULAN_ID[m - 1]} ${y}`;\n  }\n\n  function formatDayMonth(iso) {\n    const { m, d } = parseIsoParts(iso);\n    return `${d} ${BULAN_ID[m - 1]}`;\n  }\n\n  function getPeriodLabels(iso) {\n    const { y, m } = parseIsoParts(iso);\n    if (m === 12) {\n      return { prevLabel: `${y - 1}/${y}`, currLabel: `${y}/${y + 1}` };\n    }\n    if (m === 1) {\n      return { prevLabel: `${y - 2}/${y - 1}`, currLabel: `${y - 1}/${y}` };\n    }\n    return { prevLabel: `${y - 1}`, currLabel: `${y}` };\n  }\n\n  function toAirportCode(raw) {\n    const s = String(raw || \"\").trim();\n    if (!s) return \"UNK\";\n    const paren = s.match(/\\(([A-Za-z]{3})\\)/);\n    if (paren) return paren[1].toUpperCase();\n    if (/^[A-Za-z]{3}$/.test(s)) return s.toUpperCase();\n    const low = s.toLowerCase();\n    if (low.includes(\"kupang\") || low.includes(\"el tari\") || low.includes(\"eltari\")) return \"KOE\";\n    if (low.includes(\"waingapu\") || low.includes(\"umbu\")) return \"WGP\";\n    if (low.includes(\"ende\")) return \"ENE\";\n    if (low.includes(\"rote\")) return \"RTI\";\n    if (low.includes(\"sabu\") || low.includes(\"tardamu\")) return \"SAU\";\n    if (low.includes(\"labuan\")) return \"LBJ\";\n    if (low.includes(\"denpasar\") || low.includes(\"bali\")) return \"DPS\";\n    if (low.includes(\"lombok\")) return \"LOP\";\n    if (low.includes(\"surabaya\")) return \"SUB\";\n    if (low.includes(\"jakarta\")) return \"CGK\";\n    return s.toUpperCase().slice(0, 8);\n  }\n\n  function calcPct(prev, curr) {\n    if (prev > 0) return Math.round(((curr - prev) / prev) * 100);\n    if (curr > 0) return 100;\n    return 0;\n  }\n\n  // Hitung agregat PSWT dari tabel flights\n  const pswt = {\n    prev: { arrival: 0, departure: 0 },\n    curr: { arrival: 0, departure: 0 },\n  };\n  const flightCategoryCurr = { berjadwal: 0, extra: 0, lain: 0 };\n  const routeFlightCountCurr = { arrival: {}, departure: {} };\n  const notesCurr = [];\n\n  for (const row of flightsRows) {\n    const fDate = String(row.flight_date || \"\").slice(0, 10);\n    const dir = row.type === \"departure\" ? \"departure\" : \"arrival\";\n\n    if (fDate === prevDate) {\n      pswt.prev[dir] += 1;\n    } else if (fDate === reportDate) {\n      pswt.curr[dir] += 1;\n\n      const fType = String(row.flight_type || \"reguler\").toLowerCase();\n      if (fType === \"extra_flight\") {\n        flightCategoryCurr.extra += 1;\n      } else if (fType === \"charter_flight\" || (fType !== \"reguler\" && fType !== \"perintis\")) {\n        flightCategoryCurr.lain += 1;\n      } else {\n        flightCategoryCurr.berjadwal += 1;\n      }\n\n      const rawRemote = dir === \"arrival\" ? row.origin : row.destination;\n      let code = toAirportCode(rawRemote);\n      if (code === \"SAU\" || code === \"UNK\") {\n        code = toAirportCode(dir === \"arrival\" ? row.destination : row.origin);\n      }\n      routeFlightCountCurr[dir][code] = (routeFlightCountCurr[dir][code] || 0) + 1;\n\n      if (row.notes && String(row.notes).trim()) {\n        notesCurr.push(String(row.notes).trim());\n      }\n    }\n  }\n\n  // Hitung agregat PNP & CGO dari tabel passenger_stats\n  const stats = {\n    prev: {\n      arrival: { pnp: 0, cgo: 0 },\n      departure: { pnp: 0, cgo: 0 },\n    },\n    curr: {\n      arrival: { pnp: 0, cgo: 0 },\n      departure: { pnp: 0, cgo: 0 },\n    },\n  };\n  const routePaxCurr = { arrival: {}, departure: {} };\n\n  for (const row of paxRows) {\n    const pDate = String(row.date || \"\").slice(0, 10);\n    const dir = row.flight_type === \"departure\" ? \"departure\" : \"arrival\";\n    const pnp = Number(row.pnp || 0);\n    const cgo = Number(row.cargo_kg || 0);\n\n    if (pDate === prevDate) {\n      stats.prev[dir].pnp += pnp;\n      stats.prev[dir].cgo += cgo;\n    } else if (pDate === reportDate) {\n      stats.curr[dir].pnp += pnp;\n      stats.curr[dir].cgo += cgo;\n\n      const code = toAirportCode(row.city);\n      if (!routePaxCurr[dir][code]) {\n        routePaxCurr[dir][code] = { pnp: 0, cgo: 0, entries: 0 };\n      }\n      routePaxCurr[dir][code].pnp += pnp;\n      routePaxCurr[dir][code].cgo += cgo;\n      routePaxCurr[dir][code].entries += 1;\n    }\n  }\n\n  // Fallback jika tabel flights kosong untuk tanggal tersebut\n  if (pswt.prev.arrival === 0 && pswt.prev.departure === 0) {\n    for (const row of paxRows) {\n      if (String(row.date || \"\").slice(0, 10) === prevDate) {\n        const dir = row.flight_type === \"departure\" ? \"departure\" : \"arrival\";\n        pswt.prev[dir] += 1;\n      }\n    }\n  }\n  if (pswt.curr.arrival === 0 && pswt.curr.departure === 0) {\n    for (const row of paxRows) {\n      if (String(row.date || \"\").slice(0, 10) === reportDate) {\n        const dir = row.flight_type === \"departure\" ? \"departure\" : \"arrival\";\n        pswt.curr[dir] += 1;\n      }\n    }\n  }\n\n  const totalPrev = {\n    pswt: pswt.prev.arrival + pswt.prev.departure,\n    pnp: stats.prev.arrival.pnp + stats.prev.departure.pnp,\n    cgo: stats.prev.arrival.cgo + stats.prev.departure.cgo,\n  };\n  const totalCurr = {\n    pswt: pswt.curr.arrival + pswt.curr.departure,\n    pnp: stats.curr.arrival.pnp + stats.curr.departure.pnp,\n    cgo: stats.curr.arrival.cgo + stats.curr.departure.cgo,\n  };\n\n  const pct = {\n    pswt: calcPct(totalPrev.pswt, totalCurr.pswt),\n    pnp: calcPct(totalPrev.pnp, totalCurr.pnp),\n    cgo: calcPct(totalPrev.cgo, totalCurr.cgo),\n  };\n\n  function buildRouteList(dir) {\n    const codes = new Set([\n      ...Object.keys(routePaxCurr[dir]),\n      ...Object.keys(routeFlightCountCurr[dir]),\n    ]);\n    const list = [];\n    for (const code of codes) {\n      const paxInfo = routePaxCurr[dir][code] || { pnp: 0, cgo: 0, entries: 0 };\n      const flightCount = routeFlightCountCurr[dir][code] || paxInfo.entries || 0;\n      const routeLabel = dir === \"arrival\" ? `${code}-SAU` : `SAU-${code}`;\n      list.push({\n        routeLabel,\n        pswt: flightCount,\n        pnp: paxInfo.pnp,\n        cgo: paxInfo.cgo,\n      });\n    }\n    return list;\n  }\n\n  const arrivalsList = buildRouteList(\"arrival\");\n  const departuresList = buildRouteList(\"departure\");\n\n  function renderArrowSvg(value) {\n    const isNegative = value < 0;\n    if (isNegative) {\n      return `\n        <svg width=\"68\" height=\"74\" viewBox=\"0 0 68 74\" xmlns=\"http://www.w3.org/2000/svg\">\n          <polygon points=\"20,4 48,4 48,38 64,38 34,70 4,38 20,38\" fill=\"#f00000\" />\n        </svg>`;\n    }\n    return `\n      <svg width=\"68\" height=\"74\" viewBox=\"0 0 68 74\" xmlns=\"http://www.w3.org/2000/svg\">\n        <polygon points=\"34,4 64,36 48,36 48,70 20,70 20,36 4,36\" fill=\"#18ef10\" />\n      </svg>`;\n  }\n\n  function niceAxis(maxVal) {\n    if (maxVal <= 0) return { max: 100, step: 20 };\n    const roughStep = maxVal / 5;\n    const pow10 = Math.pow(10, Math.floor(Math.log10(roughStep)));\n    const frac = roughStep / pow10;\n    let niceFrac = 10;\n    if (frac <= 1) niceFrac = 1;\n    else if (frac <= 2) niceFrac = 2;\n    else if (frac <= 2.5) niceFrac = 2.5;\n    else if (frac <= 5) niceFrac = 5;\n    const step = niceFrac * pow10;\n    const max = Math.ceil((maxVal * 1.12) / step) * step;\n    return { max: Math.max(max, step), step };\n  }\n\n  function render3DBarChartSvg({ title, prevLabel, currLabel, prevVal, currVal }) {\n    const W = 450;\n    const H = 250;\n    const left = 64;\n    const right = 24;\n    const top = 46;\n    const bottom = 44;\n    const plotW = W - left - right;\n    const plotH = H - top - bottom;\n    const dx = 16; // 3D kedalaman X\n    const dy = 11; // 3D kedalaman Y\n\n    const maxData = Math.max(prevVal, currVal, 1);\n    const { max: axisMax, step } = niceAxis(maxData);\n\n    const gridLines = [];\n    for (let v = 0; v <= axisMax + 0.0001; v += step) {\n      const y = top + plotH - (v / axisMax) * plotH;\n      gridLines.push({ y, label: formatIdNumber(v) });\n    }\n\n    const barW = 92;\n    const gap = 36;\n    const startX = left + (plotW - (barW * 2 + gap + dx)) / 2;\n\n    function bar3D(x, val, colors) {\n      const h = Math.max(2, (val / axisMax) * plotH);\n      const yTop = top + plotH - h;\n      const yBot = top + plotH;\n\n      // Depan\n      const front = `<rect x=\"${x}\" y=\"${yTop}\" width=\"${barW}\" height=\"${h}\" fill=\"${colors.front}\" />`;\n      // Atas (parallelogram)\n      const topFace = `<polygon points=\"${x},${yTop} ${x + dx},${yTop - dy} ${x + barW + dx},${yTop - dy} ${x + barW},${yTop}\" fill=\"${colors.top}\" />`;\n      // Samping kanan (parallelogram)\n      const sideFace = `<polygon points=\"${x + barW},${yTop} ${x + barW + dx},${yTop - dy} ${x + barW + dx},${yBot - dy} ${x + barW},${yBot}\" fill=\"${colors.side}\" />`;\n      // Label nilai di atas bar\n      const labelY = yTop - dy - 8;\n      const valLabel = `<text x=\"${x + barW / 2 + dx / 2}\" y=\"${labelY}\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\" fill=\"${colors.text}\">${formatIdNumber(val)}</text>`;\n      return `${front}${topFace}${sideFace}${valLabel}`;\n    }\n\n    const greenColors = {\n      front: \"#15eb0d\",\n      top: \"#49f842\",\n      side: \"#0eb508\",\n      text: \"#12b80c\",\n    };\n    const redColors = {\n      front: \"#eb0d0d\",\n      top: \"#ff4242\",\n      side: \"#b30707\",\n      text: \"#d90b0b\",\n    };\n\n    const gridSvg = gridLines\n      .map(\n        (g) => `\n      <line x1=\"${left}\" y1=\"${g.y}\" x2=\"${left + dx}\" y2=\"${g.y - dy}\" stroke=\"#e2e8f0\" stroke-width=\"1\" />\n      <line x1=\"${left + dx}\" y1=\"${g.y - dy}\" x2=\"${W - right}\" y2=\"${g.y - dy}\" stroke=\"#e2e8f0\" stroke-width=\"1\" />\n      <text x=\"${left - 8}\" y=\"${g.y + 4}\" text-anchor=\"end\" font-size=\"11\" fill=\"#64748b\">${g.label}</text>\n    `\n      )\n      .join(\"\");\n\n    const floorSvg = `<polygon points=\"${left},${top + plotH} ${left + dx},${top + plotH - dy} ${W - right},${top + plotH - dy} ${W - right - dx},${top + plotH}\" fill=\"#f1f5f9\" stroke=\"#cbd5e1\" stroke-width=\"1\" />`;\n\n    return `\n      <div class=\"chart-card\">\n        <div class=\"chart-title\">${escapeHtml(title)}</div>\n        <svg viewBox=\"0 0 ${W} ${H}\" width=\"100%\" xmlns=\"http://www.w3.org/2000/svg\" style=\"display:block;\">\n          ${gridSvg}\n          ${floorSvg}\n          ${bar3D(startX, prevVal, greenColors)}\n          ${bar3D(startX + barW + gap, currVal, redColors)}\n          <!-- Legend -->\n          <g transform=\"translate(${W / 2 - 92}, ${H - 18})\">\n            <rect x=\"0\" y=\"0\" width=\"10\" height=\"10\" fill=\"#15eb0d\" rx=\"1\" />\n            <text x=\"15\" y=\"9\" font-size=\"11\" fill=\"#475569\" font-weight=\"600\">${escapeHtml(prevLabel)}</text>\n            <rect x=\"102\" y=\"0\" width=\"10\" height=\"10\" fill=\"#eb0d0d\" rx=\"1\" />\n            <text x=\"117\" y=\"9\" font-size=\"11\" fill=\"#475569\" font-weight=\"600\">${escapeHtml(currLabel)}</text>\n          </g>\n        </svg>\n      </div>\n    `;\n  }\n\n  const { prevLabel, currLabel } = getPeriodLabels(reportDate);\n  const dateUpper = formatDateUpper(reportDate);\n  const dateTitle = formatDateTitle(reportDate);\n  const dayMonth = formatDayMonth(reportDate);\n  const cleanTitle = (reportTitle || \"LAPORAN HARIAN\").toUpperCase();\n\n  // Fallback logo SVG Kemenhub jika file logo-kemenhub.png belum disediakan di folder renderer\n  const fallbackLogoSvg = `\n    <svg width=\"68\" height=\"68\" viewBox=\"0 0 100 100\" xmlns=\"http://www.w3.org/2000/svg\">\n      <circle cx=\"50\" cy=\"48\" r=\"40\" fill=\"#1c3568\" stroke=\"#d4af37\" stroke-width=\"5\"/>\n      <ellipse cx=\"50\" cy=\"48\" rx=\"22\" ry=\"40\" fill=\"none\" stroke=\"#9ec5ff\" stroke-width=\"2.5\"/>\n      <line x1=\"10\" y1=\"48\" x2=\"90\" y2=\"48\" stroke=\"#9ec5ff\" stroke-width=\"2.5\"/>\n      <path d=\"M18,32 Q50,40 82,32\" fill=\"none\" stroke=\"#9ec5ff\" stroke-width=\"2\"/>\n      <path d=\"M18,64 Q50,56 82,64\" fill=\"none\" stroke=\"#9ec5ff\" stroke-width=\"2\"/>\n      <polygon points=\"50,14 55,44 82,48 55,54 50,88 45,54 18,48 45,44\" fill=\"#f3c623\"/>\n    </svg>`;\n\n  const logoMarkup = `\n    <div class=\"logo-wrap\">\n      <img src=\"{{KEMENHUB_LOGO_DATA_URI}}\" alt=\"Logo Kemenhub\" class=\"logo-img\" onerror=\"this.style.display='none';this.nextElementSibling.style.display='block';\" />\n      <div class=\"logo-fallback\" style=\"display:none;\">${fallbackLogoSvg}</div>\n    </div>`;\n\n  const renderRouteItems = (items) => {\n    if (!items.length) return `<div class=\"route-empty\">- Tidak ada data penerbangan</div>`;\n    return items\n      .map(\n        (item, idx) =>\n          `<div class=\"route-item\"><b>${idx + 1}. ${escapeHtml(item.routeLabel)}</b> : ${formatIdNumber(item.pswt)} PSWT, ${formatIdNumber(item.pnp)} Pax, ${formatIdNumber(item.cgo)} Kg CGO</div>`\n      )\n      .join(\"\");\n  };\n\n  const notesHtml = notesCurr.length\n    ? `<div class=\"flight-notes\">${notesCurr.map((n) => `<div>${escapeHtml(n)}</div>`).join(\"\")}</div>`\n    : \"\";\n\n  return `<!DOCTYPE html>\n<html lang=\"id\">\n<head>\n  <meta charset=\"UTF-8\" />\n  <style>\n    * { box-sizing: border-box; margin: 0; padding: 0; }\n    body {\n      background: #ffffff;\n      font-family: \"Segoe UI\", \"Helvetica Neue\", Arial, sans-serif;\n      color: #0f172a;\n      -webkit-font-smoothing: antialiased;\n    }\n    .report-page {\n      position: relative;\n      width: 1060px;\n      padding: 28px 34px 32px;\n      background: #ffffff;\n      overflow: hidden;\n    }\n    .bg-swoosh {\n      position: absolute;\n      inset: 0;\n      width: 100%;\n      height: 100%;\n      pointer-events: none;\n      z-index: 0;\n    }\n    .content {\n      position: relative;\n      z-index: 1;\n    }\n    .kop {\n      display: flex;\n      align-items: center;\n      gap: 16px;\n      margin-bottom: 16px;\n    }\n    .logo-wrap {\n      width: 68px;\n      height: 68px;\n      flex-shrink: 0;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n    }\n    .logo-img {\n      width: 68px;\n      height: 68px;\n      object-fit: contain;\n    }\n    .kop-text {\n      font-size: 16.5px;\n      line-height: 1.32;\n      font-weight: 800;\n      letter-spacing: 0.2px;\n      color: #111827;\n    }\n    .main-title {\n      text-align: center;\n      margin: 6px 0 22px;\n    }\n    .main-title h1 {\n      font-size: 20px;\n      font-weight: 800;\n      letter-spacing: 0.4px;\n      color: #0f172a;\n      line-height: 1.3;\n    }\n    .main-title h2 {\n      font-size: 19px;\n      font-weight: 800;\n      letter-spacing: 0.3px;\n      color: #0f172a;\n      line-height: 1.3;\n      margin-top: 2px;\n    }\n    .upper-grid {\n      display: grid;\n      grid-template-columns: 1.12fr 0.88fr;\n      gap: 18px;\n      align-items: stretch;\n      margin-bottom: 18px;\n    }\n    .section-label {\n      font-size: 15px;\n      font-weight: 800;\n      color: #0f172a;\n      margin-bottom: 8px;\n      letter-spacing: 0.2px;\n    }\n    .data-table {\n      width: 100%;\n      border-collapse: collapse;\n      background: rgba(255, 255, 255, 0.96);\n      font-size: 13.5px;\n    }\n    .data-table th, .data-table td {\n      border: 1px solid #cbd5e1;\n      padding: 9px 10px;\n      text-align: center;\n    }\n    .data-table thead th {\n      background: #14229c;\n      color: #ffffff;\n      font-weight: 700;\n      font-size: 13px;\n    }\n    .data-table tbody td.row-title {\n      font-weight: 700;\n      color: #0f172a;\n      width: 24%;\n    }\n    .data-table tbody td {\n      color: #1e293b;\n      font-weight: 500;\n    }\n    .data-table.bold-cells tbody td {\n      font-weight: 700;\n    }\n    .sub-table {\n      width: 100%;\n      border-collapse: collapse;\n      background: rgba(255, 255, 255, 0.96);\n      margin-top: -1px;\n      margin-bottom: 18px;\n      font-size: 13px;\n    }\n    .sub-table th, .sub-table td {\n      border: 1px solid #cbd5e1;\n      padding: 8px 10px;\n      text-align: center;\n      width: 33.33%;\n    }\n    .sub-table th {\n      background: #dbe4f0;\n      color: #0f172a;\n      font-weight: 800;\n    }\n    .sub-table td {\n      font-weight: 800;\n      font-size: 14px;\n      color: #0f172a;\n    }\n    .right-card {\n      border: 2px solid #2b446e;\n      border-radius: 16px;\n      background: rgba(255, 255, 255, 0.92);\n      padding: 16px 18px;\n      display: flex;\n      flex-direction: column;\n      justify-content: space-between;\n    }\n    .card-heading {\n      text-align: center;\n      font-size: 15px;\n      font-weight: 800;\n      color: #0f172a;\n      margin-bottom: 12px;\n      letter-spacing: 0.2px;\n    }\n    .pct-row {\n      display: grid;\n      grid-template-columns: repeat(3, 1fr);\n      gap: 8px;\n      text-align: center;\n      margin-bottom: 16px;\n    }\n    .pct-item {\n      display: flex;\n      flex-direction: column;\n      align-items: center;\n    }\n    .pct-val {\n      font-size: 18px;\n      font-weight: 800;\n      margin-top: 6px;\n    }\n    .pct-val.neg { color: #e60000; }\n    .pct-val.pos { color: #16a34a; }\n    .pct-name {\n      font-size: 13.5px;\n      font-weight: 800;\n      color: #0f172a;\n      margin-top: 2px;\n    }\n    .rincian-box {\n      font-size: 13px;\n      line-height: 1.45;\n      color: #1e293b;\n    }\n    .rincian-sub {\n      font-weight: 700;\n      margin-bottom: 6px;\n      color: #334155;\n    }\n    .rincian-group-title {\n      font-weight: 800;\n      margin-top: 8px;\n      margin-bottom: 3px;\n      color: #0f172a;\n    }\n    .route-item, .route-empty {\n      font-size: 12.5px;\n      color: #334155;\n      line-height: 1.45;\n    }\n    .flight-notes {\n      margin-top: 10px;\n      font-size: 11.5px;\n      color: #64748b;\n      line-height: 1.4;\n      border-top: 1px dashed #cbd5e1;\n      padding-top: 6px;\n    }\n    .charts-grid {\n      display: grid;\n      grid-template-columns: 1fr 1fr;\n      gap: 16px;\n    }\n    .chart-card {\n      background: #ffffff;\n      border: 1px solid #d1d5db;\n      border-radius: 4px;\n      padding: 12px 14px 8px;\n      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);\n    }\n    .chart-title {\n      text-align: center;\n      font-size: 14.5px;\n      font-weight: 700;\n      color: #334155;\n      margin-bottom: 2px;\n    }\n  </style>\n</head>\n<body>\n  <div class=\"report-page\">\n    <svg class=\"bg-swoosh\" viewBox=\"0 0 1060 1400\" preserveAspectRatio=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\n      <polygon points=\"0,780 1060,420 1060,520 0,880\" fill=\"#e6f3fc\" opacity=\"0.7\" />\n      <polygon points=\"0,840 1060,490 1060,590 0,940\" fill=\"#fdf2db\" opacity=\"0.75\" />\n      <polygon points=\"0,900 1060,560 1060,650 0,990\" fill=\"#fce8f0\" opacity=\"0.7\" />\n    </svg>\n\n    <div class=\"content\">\n      <div class=\"kop\">\n        ${logoMarkup}\n        <div class=\"kop-text\">\n          <div>KEMENTERIAN PERHUBUNGAN</div>\n          <div>DIREKTORAT JENDERAL PERHUBUNGAN UDARA</div>\n          <div>KANTOR UPBU KELAS III TARDAMU - SABU</div>\n        </div>\n      </div>\n\n      <div class=\"main-title\">\n        <h1>LAPORAN LALU LINTAS ANGKUTAN UDARA</h1>\n        <h2>${escapeHtml(cleanTitle)}</h2>\n      </div>\n\n      <div class=\"upper-grid\">\n        <div>\n          <div class=\"section-label\">PERTUMBUHAN ${escapeHtml(dateUpper)}</div>\n          <table class=\"data-table\">\n            <thead>\n              <tr>\n                <th rowspan=\"2\" style=\"width:24%;\">TAHUN</th>\n                <th colspan=\"2\">${escapeHtml(prevLabel)}</th>\n                <th colspan=\"2\">${escapeHtml(currLabel)}</th>\n              </tr>\n              <tr>\n                <th>ARR</th>\n                <th>DEP</th>\n                <th>ARR</th>\n                <th>DEP</th>\n              </tr>\n            </thead>\n            <tbody>\n              <tr>\n                <td class=\"row-title\">PSWT</td>\n                <td>${formatIdNumber(pswt.prev.arrival)}</td>\n                <td>${formatIdNumber(pswt.prev.departure)}</td>\n                <td>${formatIdNumber(pswt.curr.arrival)}</td>\n                <td>${formatIdNumber(pswt.curr.departure)}</td>\n              </tr>\n              <tr>\n                <td class=\"row-title\">PNP</td>\n                <td>${formatIdNumber(stats.prev.arrival.pnp)}</td>\n                <td>${formatIdNumber(stats.prev.departure.pnp)}</td>\n                <td>${formatIdNumber(stats.curr.arrival.pnp)}</td>\n                <td>${formatIdNumber(stats.curr.departure.pnp)}</td>\n              </tr>\n              <tr>\n                <td class=\"row-title\">CGO (Kg)</td>\n                <td>${formatIdNumber(stats.prev.arrival.cgo)}</td>\n                <td>${formatIdNumber(stats.prev.departure.cgo)}</td>\n                <td>${formatIdNumber(stats.curr.arrival.cgo)}</td>\n                <td>${formatIdNumber(stats.curr.departure.cgo)}</td>\n              </tr>\n            </tbody>\n          </table>\n\n          <table class=\"sub-table\">\n            <thead>\n              <tr>\n                <th>BERJADWAL</th>\n                <th>EXTRA FLIGHT</th>\n                <th>LAIN-LAIN</th>\n              </tr>\n            </thead>\n            <tbody>\n              <tr>\n                <td>${flightCategoryCurr.berjadwal > 0 ? formatIdNumber(flightCategoryCurr.berjadwal) : \"-\"}</td>\n                <td>${flightCategoryCurr.extra > 0 ? formatIdNumber(flightCategoryCurr.extra) : \"-\"}</td>\n                <td>${flightCategoryCurr.lain > 0 ? formatIdNumber(flightCategoryCurr.lain) : \"-\"}</td>\n              </tr>\n            </tbody>\n          </table>\n\n          <div class=\"section-label\">PERTUMBUHAN SAMPAI ${escapeHtml(dateUpper)}</div>\n          <table class=\"data-table bold-cells\">\n            <thead>\n              <tr>\n                <th style=\"width:24%;\">TAHUN</th>\n                <th>${escapeHtml(prevLabel)}</th>\n                <th>${escapeHtml(currLabel)}</th>\n              </tr>\n            </thead>\n            <tbody>\n              <tr>\n                <td class=\"row-title\">PSWT</td>\n                <td>${formatIdNumber(totalPrev.pswt)}</td>\n                <td>${formatIdNumber(totalCurr.pswt)}</td>\n              </tr>\n              <tr>\n                <td class=\"row-title\">PNP</td>\n                <td>${formatIdNumber(totalPrev.pnp)}</td>\n                <td>${formatIdNumber(totalCurr.pnp)}</td>\n              </tr>\n              <tr>\n                <td class=\"row-title\">CGO (Kg)</td>\n                <td>${formatIdNumber(totalPrev.cgo)}</td>\n                <td>${formatIdNumber(totalCurr.cgo)}</td>\n              </tr>\n            </tbody>\n          </table>\n        </div>\n\n        <div class=\"right-card\">\n          <div>\n            <div class=\"card-heading\">PRESENTASE PERTUMBUHAN</div>\n            <div class=\"pct-row\">\n              <div class=\"pct-item\">\n                ${renderArrowSvg(pct.pswt)}\n                <div class=\"pct-val ${pct.pswt < 0 ? \"neg\" : \"pos\"}\">${pct.pswt}%</div>\n                <div class=\"pct-name\">PSWT</div>\n              </div>\n              <div class=\"pct-item\">\n                ${renderArrowSvg(pct.pnp)}\n                <div class=\"pct-val ${pct.pnp < 0 ? \"neg\" : \"pos\"}\">${pct.pnp}%</div>\n                <div class=\"pct-name\">PNP</div>\n              </div>\n              <div class=\"pct-item\">\n                ${renderArrowSvg(pct.cgo)}\n                <div class=\"pct-val ${pct.cgo < 0 ? \"neg\" : \"pos\"}\">${pct.cgo}%</div>\n                <div class=\"pct-name\">CGO</div>\n              </div>\n            </div>\n          </div>\n\n          <div class=\"rincian-box\">\n            <div class=\"card-heading\" style=\"margin-bottom:8px;\">RINCIAN PENERBANGAN</div>\n            <div class=\"rincian-sub\">Rincian Penerbangan ${escapeHtml(dateTitle)}:</div>\n\n            <div class=\"rincian-group-title\">Kedatangan</div>\n            ${renderRouteItems(arrivalsList)}\n\n            <div class=\"rincian-group-title\">Keberangkatan</div>\n            ${renderRouteItems(departuresList)}\n\n            ${notesHtml}\n          </div>\n        </div>\n      </div>\n\n      <div class=\"charts-grid\">\n        ${render3DBarChartSvg({\n          title: `Grafik Pertumbuhan Kargo ${dayMonth}`,\n          prevLabel,\n          currLabel,\n          prevVal: totalPrev.cgo,\n          currVal: totalCurr.cgo,\n        })}\n        ${render3DBarChartSvg({\n          title: `Grafik Pertumbuhan Penumpang ${dayMonth}`,\n          prevLabel,\n          currLabel,\n          prevVal: totalPrev.pnp,\n          currVal: totalCurr.pnp,\n        })}\n        ${render3DBarChartSvg({\n          title: `Grafik Pertumbuhan Kargo sampai ${dayMonth}`,\n          prevLabel,\n          currLabel,\n          prevVal: totalPrev.cgo,\n          currVal: totalCurr.cgo,\n        })}\n        ${render3DBarChartSvg({\n          title: `Grafik Pertumbuhan Penumpang sampai ${dayMonth}`,\n          prevLabel,\n          currLabel,\n          prevVal: totalPrev.pnp,\n          currVal: totalCurr.pnp,\n        })}\n      </div>\n    </div>\n  </div>\n  <script>\n    // Jika file logo tidak ditemukan, tampilkan SVG fallback secara langsung\n    (function () {\n      var img = document.querySelector(\".logo-img\");\n      if (img && (!img.getAttribute(\"src\") || img.getAttribute(\"src\").indexOf(\"{{\") !== -1)) {\n        img.style.display = \"none\";\n        if (img.nextElementSibling) img.nextElementSibling.style.display = \"block\";\n      }\n    })();\n  </script>\n</body>\n</html>`;\n}\n\nconst meta = $('Handle Command & Title State').first().json;\nconst flightsRows = $('Query Flights')\n  .all()\n  .map((item) => item.json)\n  .filter((row) => row && row.flight_date);\nconst paxRows = $('Query Passenger Stats')\n  .all()\n  .map((item) => item.json)\n  .filter((row) => row && row.date);\n\nconst html = buildReportHtml({\n  reportDate: meta.reportDate,\n  prevDate: meta.prevDate,\n  reportTitle: meta.reportTitle,\n  flightsRows,\n  paxRows,\n});\n\nconst safeTitle = String(meta.reportTitle || '')\n  .replace(/&/g, '&amp;')\n  .replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;');\n\nreturn [\n  {\n    json: {\n      chatId: meta.chatId,\n      reportDate: meta.reportDate,\n      reportTitle: meta.reportTitle,\n      caption: `📊 <b>LAPORAN LALU LINTAS ANGKUTAN UDARA</b>\\n${safeTitle}\\nTanggal: ${meta.reportDate}`,\n      fileName: `laporan-angkutan-udara-${meta.reportDate}.png`,\n      html,\n    },\n  },\n];\n"
+      },
+      "id": "node-build-html",
+      "name": "Build Report HTML",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1220,
+        -120
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3100/render",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ html: $('Build Report HTML').first().json.html, width: 1060, deviceScaleFactor: 2 }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "node-render-png",
+      "name": "Render PNG via Node.js",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1460,
+        -120
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendPhoto",
+        "chatId": "={{ $('Handle Command & Title State').first().json.chatId }}",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "additionalFields": {
+          "caption": "={{ $('Build Report HTML').first().json.caption }}",
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "node-telegram-photo",
+      "name": "Telegram Send Photo",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1700,
+        -120
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Handle Command & Title State').first().json.chatId }}",
+        "text": "={{ $('Handle Command & Title State').first().json.replyText }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "node-telegram-reply",
+      "name": "Telegram Send Prompt",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        740,
+        140
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "node-ignore",
+      "name": "Ignore Unrelated Message",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        740,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Handle Command & Title State').first().json.chatId }}",
+        "text": "={{ '⚠️ Gagal membuat gambar laporan: ' + ($json.error?.message || $json.message || 'Terjadi kesalahan pada database/renderer.') }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "node-telegram-error",
+      "name": "Telegram Send Error",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1460,
+        140
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram Bot"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Handle Command & Title State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Handle Command & Title State": {
+      "main": [
+        [
+          {
+            "node": "Route Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Action": {
+      "main": [
+        [
+          {
+            "node": "Query Flights",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram Send Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ignore Unrelated Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Query Flights": {
+      "main": [
+        [
+          {
+            "node": "Query Passenger Stats",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram Send Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Query Passenger Stats": {
+      "main": [
+        [
+          {
+            "node": "Build Report HTML",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram Send Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Report HTML": {
+      "main": [
+        [
+          {
+            "node": "Render PNG via Node.js",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render PNG via Node.js": {
+      "main": [
+        [
+          {
+            "node": "Telegram Send Photo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram Send Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Makassar"
+  }
+}

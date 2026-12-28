@@ -127,6 +127,8 @@ function getFlightTypeLabel(type?: string | null) {
       return "Extra Flight";
     case "charter_flight":
       return "Charter Flight";
+    case "catch_up_flight":
+      return "Catch Up Flight";
     case "perintis":
       return "Perintis";
     default:
@@ -142,6 +144,8 @@ function getFlightTypeClasses(type?: string | null) {
       return "bg-indigo-500/20 text-indigo-300";
     case "extra_flight":
       return "bg-orange-400/20 text-orange-300";
+    case "catch_up_flight":
+      return "bg-amber-500/20 text-amber-300";
     case "reguler":
     default:
       return "bg-blue-500/20 text-blue-300";

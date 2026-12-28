@@ -54,7 +54,7 @@ export const flights = mysqlTable("flights", {
   origin: varchar("origin", { length: 100 }),
   destination: varchar("destination", { length: 100 }),
   type: varchar("type", { length: 20 }).notNull(), // "arrival" | "departure"
-  flight_type: varchar("flight_type", { length: 30 }).default("reguler"), // "reguler" | "extra_flight" | "charter_flight" | "perintis"
+  flight_type: varchar("flight_type", { length: 30 }).default("reguler"), // "reguler" | "extra_flight" | "charter_flight" | "catch_up_flight" | "perintis"
   scheduled_time: varchar("scheduled_time", { length: 5 }).notNull(),
   estimated_time: varchar("estimated_time", { length: 5 }),
 

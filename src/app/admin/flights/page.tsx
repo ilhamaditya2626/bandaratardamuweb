@@ -9,10 +9,11 @@ const flightTypeOptions = [
   { value: "reguler", label: "Reguler" },
   { value: "extra_flight", label: "Extra Flight" },
   { value: "charter_flight", label: "Charter Flight" },
+  { value: "catch_up_flight", label: "Catch Up Flight" },
   { value: "perintis", label: "Perintis" },
 ];
 
-type FlightType = "reguler" | "extra_flight" | "charter_flight" | "perintis";
+type FlightType = "reguler" | "extra_flight" | "charter_flight" | "catch_up_flight" | "perintis";
 
 export default function FlightsPage() {
   const { airlineOptions, airportOptions } = useRouteOptions();
@@ -213,7 +214,8 @@ export default function FlightsPage() {
                           <span className={`px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${f.flight_type === "perintis" ? "bg-purple-100 text-purple-800" :
                             f.flight_type === "charter_flight" ? "bg-indigo-100 text-indigo-800" :
                               f.flight_type === "extra_flight" ? "bg-orange-100 text-orange-800" :
-                                "bg-blue-100 text-blue-800"
+                                f.flight_type === "catch_up_flight" ? "bg-amber-100 text-amber-800" :
+                                  "bg-blue-100 text-blue-800"
                             } capitalize`}>
                             {f.flight_type}
                           </span>

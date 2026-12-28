@@ -10,7 +10,7 @@ export interface Flight {
   origin: string | null;
   destination: string | null;
   type: "arrival" | "departure";
-  flight_type: "reguler" | "extra_flight" | "charter_flight" | "perintis" | null;
+  flight_type: "reguler" | "extra_flight" | "charter_flight" | "catch_up_flight" | "perintis" | null;
   scheduled_time: string;
   estimated_time: string | null;
   status: string;
@@ -28,7 +28,7 @@ export interface CreateFlightPayload {
   origin?: string;
   destination?: string;
   type: "arrival" | "departure";
-  flight_type?: "reguler" | "extra_flight" | "charter_flight" | "perintis";
+  flight_type?: "reguler" | "extra_flight" | "charter_flight" | "catch_up_flight" | "perintis";
   scheduled_time: string;
   estimated_time?: string;
   status?: string;
