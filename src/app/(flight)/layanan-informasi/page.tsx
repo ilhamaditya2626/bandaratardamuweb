@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { PageHero, serifStyle } from "../_components/info-page-shell";
 import { PpidForms, RequestStatistics } from "@/components/information/ppid-forms";
 import { PublicStatistics } from "@/components/information/public-statistics";
+import { PublicRequestList } from "@/components/information/public-request-list";
 
 type TabKey = "berkala" | "setiap-saat" | "serta-merta" | "dikecualikan";
 
@@ -1183,6 +1184,8 @@ export default function LayananInformasiPage() {
             <RequestStatistics />
 
             <PublicStatistics />
+
+            <PublicRequestList />
 
             <a
               href={publicInformationReportUrl}

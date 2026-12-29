@@ -85,7 +85,7 @@ export async function setFeedbackVisibility(id: string, sembunyikan: boolean) {
 }
 
 // Kritik dan saran untuk halaman publik (seperti ulasan): nama disamarkan, kiriman yang disembunyikan tidak tampil.
-function samarkanNama(nama: string) {
+export function samarkanNama(nama: string) {
   return nama
     .trim()
     .split(/\s+/)

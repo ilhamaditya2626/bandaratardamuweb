@@ -4,6 +4,7 @@ import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { decodeText } from "@/lib/sanitize";
 import { randomInt } from "crypto";
 import { KARAKTER_KODE } from "@/lib/ppid-options";
+import { samarkanNama } from "@/services/feedback.service";
 
 export type RequestInput = Omit<typeof informationRequests.$inferInsert, "id" | "kode" | "created_at" | "updated_at" | "status">;
 
@@ -196,3 +197,48 @@ export async function updateDocument(id: string, data: Partial<typeof publicDocu
 }
 export async function deleteDocument(id: string) { return db.delete(publicDocuments).where(eq(publicDocuments.id, id)); }
 export async function getDocument(id: string) { const [document] = await db.select().from(publicDocuments).where(and(eq(publicDocuments.id, id), eq(publicDocuments.is_published, true))).limit(1); return document; }
+
+// Daftar permohonan dan keberatan informasi untuk halaman publik.
+// Nama pemohon disamarkan, sedangkan kode, email, nomor HP, identitas, dan alamat tidak dikirim.
+// Pemohon yang ingin memastikan pengajuannya tetap memakai menu Cek Status dengan kode dan email.
+function ringkas(teks: string, maks = 60) {
+  const t = teks.trim();
+  return t.length > maks ? `${t.slice(0, maks).trimEnd()}...` : t;
+}
+export async function listPublicRequests(limit = 30) {
+  const rows = await db
+    .select({
+      request_type: informationRequests.request_type,
+      name: informationRequests.name,
+      information_detail: informationRequests.information_detail,
+      objection_reason: informationRequests.objection_reason,
+      objection_reason_other: informationRequests.objection_reason_other,
+      submitted_on: informationRequests.submitted_on,
+      status: informationRequests.status,
+    })
+    .from(informationRequests)
+    .orderBy(desc(informationRequests.created_at))
+    .limit(limit);
+  return rows.map((r) => {
+    const keberatan = r.request_type === "objection";
+    let informasi = "-";
+    if (keberatan) {
+      const alasan = decodeText(r.objection_reason) || "";
+      const lain = decodeText(r.objection_reason_other) || "";
+      informasi = alasan === "Yang lain" && lain ? `Yang lain (${ringkas(lain)})` : alasan || "-";
+    } else {
+      const detail = decodeText(r.information_detail) || "";
+      const pisah = detail.indexOf(":");
+      const kategori = pisah >= 0 ? detail.slice(0, pisah).trim() : detail.trim();
+      const keterangan = pisah >= 0 ? detail.slice(pisah + 1).trim() : "";
+      informasi = kategori === "Lainnya" && keterangan ? `Lainnya (${ringkas(keterangan)})` : kategori || "-";
+    }
+    return {
+      jenis: keberatan ? "Keberatan" : "Permohonan",
+      nama: samarkanNama(decodeText(r.name) || "Anonim"),
+      informasi,
+      tanggal: r.submitted_on,
+      status: r.status,
+    };
+  });
+}
